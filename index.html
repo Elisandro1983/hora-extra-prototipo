@@ -195,7 +195,7 @@ details>summary{cursor:pointer;font-weight:700;font-family:var(--f-display);font
 }
 [hidden]{display:none!important}
 .pronly,#printroot{display:none}
-@media print{body.printing>*:not(#printroot){display:none!important}body.printing{background:#fff!important}#printroot{display:block!important;color:#000;background:#fff;font:12px/1.35 Arial,Helvetica,sans-serif;padding:0}#printroot h1{font:700 18px Arial,sans-serif;margin:0 0 2px;color:#000;text-transform:none;letter-spacing:0}#printroot .pmeta{margin:0 0 10px;color:#333}#printroot table{width:100%;border-collapse:collapse;font-size:11px}#printroot th,#printroot td{border:1px solid #999;padding:3px 5px;text-align:left;color:#000;background:#fff}#printroot th{background:#e8e8e8}#printroot tfoot td{font-weight:700}#printroot .pfoot{margin-top:10px;color:#555;font-size:10px}@page{margin:12mm}}</style></head><body>
+@media print{body.printing>*:not(#printroot){display:none!important}body.printing{background:#fff!important}#printroot{display:block!important;color:#000;background:#fff;font:12px/1.35 Arial,Helvetica,sans-serif;padding:0}#printroot h1{font:700 18px Arial,sans-serif;margin:0 0 2px;color:#000;text-transform:none;letter-spacing:0}#printroot .pmeta{margin:0 0 10px;color:#333}#printroot table{width:100%;border-collapse:collapse;font-size:11px}#printroot th,#printroot td{border:1px solid #999;padding:3px 5px;text-align:left;color:#000;background:#fff}#printroot th{background:#e8e8e8}#printroot tfoot td{font-weight:700}#printroot .pfoot{margin-top:10px;color:#555;font-size:10px}@page{margin:12mm}}body{padding-bottom:46px}#themeSw{position:fixed;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11.5px;opacity:.72;transition:opacity .15s}#themeSw:hover,#themeSw:focus-within{opacity:1}#themeSw span{padding:0 7px 0 9px;color:var(--muted)}#themeSw button{font:inherit;border:0;background:transparent;color:var(--muted);padding:4px 9px;border-radius:999px;cursor:pointer}#themeSw button.on{background:var(--primary);color:var(--on-primary)}#themeSw button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}@media(max-width:480px){#themeSw span{display:none}}</style></head><body>
 
 <div id="app"><p style="padding:48px 16px;text-align:center;color:var(--muted)">Sincronizando o horário com o servidor…</p></div>
 
@@ -665,6 +665,15 @@ function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','
 
 seedData();
 PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,de:addDays(dkey(NOW0),-1),ate:addDays(dkey(NOW0),4),ev:'Volvo'});
+const HOSTTH=document.documentElement.getAttribute('data-theme');
+function getTheme(){try{const v=localStorage.getItem('rh_theme');return v==='light'||v==='dark'?v:'auto'}catch(e){return'auto'}}
+function applyTheme(t){const r=document.documentElement;if(t==='auto'){if(HOSTTH)r.setAttribute('data-theme',HOSTTH);else r.removeAttribute('data-theme')}else r.setAttribute('data-theme',t);
+  document.querySelectorAll('#themeSw button').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-checked',String(on));b.classList.toggle('on',on)})}
+function setTheme(t){try{localStorage.setItem('rh_theme',t)}catch(e){}applyTheme(t)}
+{const d=document.createElement('div');d.id='themeSw';d.setAttribute('role','radiogroup');d.setAttribute('aria-label','Aparência');
+  d.innerHTML='<span>Aparência</span>'+[['light','Claro'],['dark','Escuro'],['auto','Automático']].map(x=>'<button type="button" role="radio" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
+  d.addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)setTheme(b.dataset.t)});
+  document.body.appendChild(d);applyTheme(getTheme())}
 try{const r=JSON.parse(localStorage.getItem('rh_dev')||'null');
   if(r&&r.id){const pp=r.kind==='emp'?person(r.id):null;
     if((pp&&(!pp.free||(pp.de<=dkey(S.now)&&pp.ate>=dkey(S.now))))||(r.kind!=='emp'&&ADMINS.find(x=>x.id===r.id))){S.kind=r.kind;enter(r.id,r.kind)}}}catch(e){}
