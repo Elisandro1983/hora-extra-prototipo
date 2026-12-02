@@ -175,6 +175,12 @@ tfoot td{font-weight:600;border-bottom:0;border-top:2px solid var(--ink)}
 .modal h2{font-size:24px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--primary);color:var(--on-primary);padding:11px 18px;border-radius:14px;font-size:14px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 16px 40px -12px rgba(0,0,0,.5)}
 .err{color:var(--bad);font-size:13px}
+.err:empty{display:none}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.chk input{width:20px;min-height:20px;height:20px;padding:0;accent-color:var(--accent);flex:none}
+.req{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;align-items:center}
+.req .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+@media(max-width:760px){.req{grid-template-columns:1fr}.req .acts{justify-content:flex-start}}
 .recent{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .recent small{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-right:2px}
 .chipbtn{border:1px solid var(--line);background:var(--raise);border-radius:999px;padding:5px 13px;cursor:pointer;font-size:13.5px;min-height:34px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -219,7 +225,7 @@ const PEOPLE=[
  {id:'elisandro',nome:'Elisandro',grp:'clt'},{id:'jansen',nome:'Jansen',grp:'clt'},{id:'gilmar',nome:'Gilmar',grp:'clt'},{id:'caua',nome:'Cauã',grp:'clt'},
  {id:'fabio',nome:'Fabio',grp:'dia'},{id:'luidi',nome:'Luidi',grp:'dia'},{id:'clovis',nome:'Clovis',grp:'dia'},{id:'alessandro',nome:'Alessandro',grp:'dia'},
  {id:'leandro',nome:'Leandro',grp:'dia'},{id:'joao',nome:'João',grp:'dia'},{id:'adrian',nome:'Adrian',grp:'dia'},{id:'fernando',nome:'Fernando',grp:'dia'},{id:'evandro',nome:'Evandro',grp:'dia'}];
-const ADMINS=[{id:'admin',nome:'Chefe (administrador)',role:'adm'},{id:'coord',nome:'Coordenador de evento',role:'coord'}];
+const ADMINS=[{id:'admin',nome:'Administrador',role:'adm'},{id:'coord',nome:'Coordenador de evento',role:'coord'}];
 const HOLS=[
  {d:'2026-10-12',n:'Nossa Senhora Aparecida',t:'Nacional',s:'F'},{d:'2026-11-02',n:'Finados',t:'Nacional',s:'F'},
  {d:'2026-11-15',n:'Proclamação da República',t:'Nacional',s:'F'},{d:'2026-11-20',n:'Consciência Negra',t:'Nacional',s:'F'},
@@ -297,7 +303,7 @@ function seedData(){const TODAY=dkey(NOW0),YEST=addDays(TODAY,-1),nowMin=NOW0.ge
     }});
   /* horários redondos repetidos (João) */
   const PM=new Date(NOW0.getFullYear(),NOW0.getMonth()-1,1);for(let n=3;n<=13;n++){const date=ymd(PM.getFullYear(),PM.getMonth()+1,n);if(kind(date)!=='util')continue;
-    S.days['joao|'+date]={pid:'joao',date,ev:'Costão',t:{e:'08:00',s:'18:00'},m:{e:{src:'bateu',loc:{t:'ok',lat:-27.6869,lng:-48.4981,acc:14}},s:{src:'ajuste',by:'Chefe (administrador)',motivo:'Lançado de memória pelo funcionário depois do evento.',orig:null,loc:{t:'sem'}}}}}
+    S.days['joao|'+date]={pid:'joao',date,ev:'Costão',t:{e:'08:00',s:'18:00'},m:{e:{src:'bateu',loc:{t:'ok',lat:-27.6869,lng:-48.4981,acc:14}},s:{src:'ajuste',by:'Administrador',motivo:'Lançado de memória pelo funcionário depois do evento.',orig:null,loc:{t:'sem'}}}}}
   /* saída esquecida ontem */
   S.days['luidi|'+YEST]={pid:'luidi',date:YEST,ev:'Viasoft',t:{e:'07:12'},m:{e:{src:'bateu',loc:{t:'ok',lat:-25.4396,lng:-49.2397,acc:11}}}};
   delete S.days['evandro|'+YEST];
@@ -350,7 +356,7 @@ function alerts(){const out=[];const today=dkey(S.now);
 /* ============ renderização ============ */
 const $=s=>document.querySelector(s);
 function render(){
-  const body=S.screen==='login'?loginView():S.screen==='emp'?empView():admView();
+  const body=S.screen==='login'?loginView():S.screen==='setpw'?setpwView():S.screen==='emp'?empView():admView();
   $('#app').innerHTML='<div class="ribbon"><b>PROTÓTIPO</b>dados fictícios · ao recarregar a página, volta ao início · '+(CK.ok?'horário vindo do servidor':'SEM acesso ao servidor de hora: usando o relógio do aparelho')+'</div>'+body+modalView()+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   updateClock();
 }
@@ -364,13 +370,33 @@ function loginView(){
    '<div class="tc"><span class="eyebrow">Horário do servidor</span><div class="clock" id="clock"></div></div></div>'+
    '<div class="keys"><button class="key" data-act="kind" data-v="emp"><span class="ki">'+ICO.emp+'</span><span class="kt"><b>Cartão ponto</b><span>Registrar entrada e saída e ver meu mês.</span></span><span class="ka" aria-hidden="true">→</span></button>'+
    '<button class="key" data-act="kind" data-v="coord"><span class="ki">'+ICO.coord+'</span><span class="kt"><b>Coordenador</b><span>Adicionar freelancers e corrigir horários atrasados.</span></span><span class="ka" aria-hidden="true">→</span></button>'+
-   '<p class="ghosttext">O botão só leva ao login certo. O que cada pessoa pode ver é decidido pelo servidor, a partir do cadastro, e não pela escolha do botão.</p></div></div>';
+   '</div></div>';
   const list=S.kind==='emp'?PEOPLE.filter(p=>!p.free||(p.de<=dkey(S.now)&&p.ate>=dkey(S.now))).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+(p.free?' (freelancer)':'')+'</option>').join(''):ADMINS.filter(a=>a.role===(S.kind==='coord'?'coord':'adm')).map(a=>'<option value="'+a.id+'">'+a.nome+'</option>').join('');
   return'<div class="wrap" style="padding-top:8vh"><div class="hello">'+brand(({emp:'Cartão ponto',coord:'Entrada do coordenador',adm:'Entrada do administrador'})[S.kind])+'</div><div class="card"><h2>Entrar</h2>'+
-   '<label class="f">Nome<select id="u">'+list+'</select></label><label class="f">Senha<input id="pw" type="password" placeholder="No protótipo, qualquer senha serve" autocomplete="off"></label>'+
-   '<button class="btn primary" data-act="login">Entrar</button><button class="btn ghost" data-act="kind" data-v="">Voltar</button>'+
-   '<p class="ghosttext">No primeiro acesso a senha provisória precisa ser trocada. Se esquecer, o administrador gera outra.</p></div></div>'}
+   '<label class="f">Nome<select id="u">'+list+'</select></label><label class="f">Senha<input id="pw" type="password" placeholder="Senha" autocomplete="current-password"></label>'+
+   '<label class="chk"><input type="checkbox" id="rem"> Lembrar deste dispositivo</label><div class="err" id="lerr" role="alert"></div>'+
+   '<button class="btn primary" data-act="login">Entrar</button><button class="btn ghost" data-act="kind" data-v="">Voltar</button></div></div>'}
 
+const CRED={};
+function credOf(id){return CRED[id]||(CRED[id]={tmp:id==='elisandro'?'3882':null,pw:null})}
+function enter(id,kind){if(kind==='emp'){S.user=person(id);S.role='emp';S.screen='emp'}else{const u=ADMINS.find(x=>x.id===id);S.user=u;S.role=u.role;S.screen='adm';S.tab=u.role==='coord'?'mes':'hoje'}
+  S.err='';S.evDraft='';S.evErr='';S.locNote='';S.reqNote='';S.reqOpen=false}
+function rememberDevice(id,kind,on){try{if(on)localStorage.setItem('rh_dev',JSON.stringify({id,kind}));else localStorage.removeItem('rh_dev')}catch(e){}}
+function doLogin(){const id=$('#u').value,pw=$('#pw').value,c=credOf(id),err=m=>{$('#lerr').textContent=m};
+  if(!pw){err('Digite a senha.');return}
+  const rem=$('#rem').checked;
+  if(c.pw){if(pw!==c.pw){err('Senha incorreta.');return}rememberDevice(id,S.kind,rem);enter(id,S.kind);render();return}
+  if(c.tmp!==null&&pw!==c.tmp){err('Senha provisória incorreta.');return}
+  const who=S.kind==='emp'?person(id):ADMINS.find(x=>x.id===id);
+  S.pend={id,kind:S.kind,nome:who.nome,rem};S.screen='setpw';render()}
+function doSetPw(){const a=$('#pw1').value,b=$('#pw2').value,err=m=>{$('#perr').textContent=m};
+  if(a.length<8){err('A senha precisa ter no mínimo 8 caracteres.');return}
+  if(a!==b){err('As duas senhas não são iguais.');return}
+  const P=S.pend,c=credOf(P.id);c.pw=a;c.tmp=null;rememberDevice(P.id,P.kind,P.rem);S.pend=null;enter(P.id,P.kind);toast('Senha criada. Use-a nos próximos acessos.')}
+function setpwView(){const P=S.pend;return'<div class="wrap" style="padding-top:8vh"><div class="hello">'+brand('Primeiro acesso')+'</div><div class="card"><h2>Crie sua senha</h2>'+
+  '<p class="muted" style="margin:0">Olá, '+esc(P.nome)+'. A senha provisória vale só para este primeiro acesso. Escolha a sua senha pessoal, com no mínimo 8 caracteres.</p>'+
+  '<label class="f">Nova senha<input id="pw1" type="password" autocomplete="new-password"></label><label class="f">Repita a nova senha<input id="pw2" type="password" autocomplete="new-password"></label>'+
+  '<div class="err" id="perr" role="alert"></div><button class="btn primary" data-act="setpw">Salvar e entrar</button><button class="btn ghost" data-act="cancelpw">Cancelar</button></div></div>'}
 function holBanner(date){const k=kind(date);const h=HOLS.find(x=>x.d===date);
   if(S.hol[date]==='F')return'<div class="banner hol">Hoje é feriado'+(h?': '+h.n:'')+'. Se você trabalhar, o RH vê o dia marcado como feriado.</div>';
   if(k==='domingo')return'<div class="banner hol">Hoje é domingo.</div>';return''}
@@ -399,10 +425,10 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   steps+(S.locNote?'<div class="alert warn">'+esc(S.locNote)+'</div>':'')+
   (next?'<button class="btn punch k-'+next+'" data-act="punch"'+(S.busy?' disabled':'')+'>'+(S.busy?'Obtendo localização…':lab[next])+'</button>':'<div class="ghosttext" style="text-align:center">Todas as batidas de hoje foram registradas.</div>')+
   (list?'<div class="punches">'+list+'</div>':'')+'</div>';
-  const reqBlock='<details class="card"><summary>Esqueci de bater</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">'+
+  const reqBlock='<details class="card" id="reqd"'+(S.reqOpen?' open':'')+'><summary>Solicitar ajuste de horário</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">'+(S.reqNote?'<div class="alert warn" role="status">'+esc(S.reqNote)+'</div>':'')+
   '<div class="two"><label class="f">Dia<input id="rq-d" type="date" value="'+today+'" max="'+today+'"></label><label class="f">Batida<select id="rq-f">'+seq.map(f=>'<option value="'+f+'">'+lab[f].replace('Registrar ','').replace(/^./,c=>c.toUpperCase())+'</option>').join('')+'</select></label></div>'+
-  '<label class="f">Horário<input id="rq-t" type="time"></label><label class="f">O que aconteceu<textarea id="rq-m" placeholder="Ex.: celular descarregou"></textarea></label>'+(S.err?'<div class="err">'+S.err+'</div>':'')+
-  '<button class="btn primary" data-act="request">Enviar pedido ao administrador</button>'+
+  '<label class="f">Horário<input id="rq-t" type="time"></label><label class="f">Justificativa<textarea id="rq-m" placeholder="Ex.: celular sem bateria ao chegar ao evento"></textarea></label><div class="err" id="rerr" role="alert"></div>'+
+  '<button class="btn primary" data-act="request">Enviar solicitação</button>'+
   (mine.length?'<div class="punches">'+mine.map(r=>'<div><span>'+r.date.split('-').reverse().slice(0,2).join('/')+' · '+r.time+'</span><span>'+reqChip(r)+'</span></div>').join('')+'</div>':'')+'</div></details>';
   return A+reqBlock+'</div><div class="card"><div class="row between"><h2>Meu mês</h2><select id="eym" data-chg="eym" style="width:auto">'+MLIST.slice().reverse().map(m=>'<option value="'+m+'"'+(m===S.eYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></div>'+
   '<div class="kpis">'+kp+'</div>'+(p.grp==='dia'&&!p.free?'<div class="bar"><i style="width:'+Math.min(100,sm.dia/S.rules.garantia*100)+'%"></i></div>':'')+
@@ -443,9 +469,9 @@ function admView(){
   const t=S.tab;let inner='';
   if(t==='hoje')inner=hojeTab();else if(t==='mes')inner=mesTab();else if(t==='ped')inner=pedTab();else if(t==='free')inner=freeTab();else if(t==='rh')inner=rhTab();else if(t==='reg')inner=regTab();else if(t==='fer')inner=ferTab();else inner=pesTab();
   const cur=tabs.find(x=>x[0]===t),dt=S.now;
-  return'<div class="shell"><aside class="side"><div class="sidetop">'+brand(co?'Coordenador':'Acesso total')+'</div>'+
+  return'<div class="shell"><aside class="side"><div class="sidetop">'+brand(co?'Coordenador':'Administrador')+'</div>'+
    '<nav class="nav" role="tablist" aria-label="Seções">'+tabs.map(x=>'<button class="navb" role="tab" aria-selected="'+(t===x[0])+'" data-act="tab" data-v="'+x[0]+'">'+ICO[x[0]]+'<span>'+x[1]+'</span>'+(x[2]?'<span class="n">'+x[2]+'</span>':'')+'</button>').join('')+'</nav>'+
-   '<div class="sidefoot"><div class="who"><b>'+esc(S.user.nome)+'</b><small>'+(co?'Coordenador de evento':'Administrador')+'</small></div><button class="btn small" data-act="logout">Sair</button></div></aside>'+
+   '<div class="sidefoot"><div class="who"><b>'+esc(S.user.nome)+'</b><small>'+(co?'Coordenador de evento':'Acesso total')+'</small></div><button class="btn small" data-act="logout">Sair</button></div></aside>'+
    '<main class="main"><div class="mainbar"><span class="eyebrow">'+(cur?cur[1]:'')+'</span><span class="ghosttext">'+cap(WD[dt.getDay()])+', '+dt.getDate()+' de '+MESES[dt.getMonth()]+'</span></div>'+inner+'</main></div>'}
 
 function hojeTab(){const today=dkey(S.now);const al=alerts();
@@ -457,20 +483,20 @@ function hojeTab(){const today=dkey(S.now);const al=alerts();
    '<div class="card"><h2>Quem está trabalhando agora</h2><div class="scroll"><table><thead><tr><th>Nome</th><th>Grupo</th><th>Situação</th><th>Evento</th><th>Local da entrada</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'}
 
 function mesTab(){const ms=months();if(!ms.includes(S.mYm))S.mYm=ms[ms.length-1];const st=monthStatus(S.mYm);
-  const chip=st==='aberto'?'<span class="chip ok">Mês em andamento</span>':st==='janela'?'<span class="chip warn">Prazo do coordenador até '+deadline(S.mYm)+'</span>':'<span class="chip bad">Fechado'+(S.role==='coord'?': travado para o coordenador':': só o administrador altera')+'</span>';
+  const chip=st==='aberto'?'<span class="chip ok">Mês em andamento</span>':st==='janela'?'<span class="chip warn">Prazo do coordenador até '+deadline(S.mYm)+'</span>':(S.role==='coord'?'<span class="chip bad">Fechado: travado para o coordenador</span>':'<span class="chip">Mês fechado</span>');
   return'<div class="card"><div class="row"><label class="f grow">Pessoa<select id="mp" data-chg="mp">'+PEOPLE.map(p=>'<option value="'+p.id+'"'+(p.id===S.mPid?' selected':'')+'>'+esc(p.nome)+(p.grp==='clt'?' (horas extras)':p.free?' (freelancer)':' (diárias)')+'</option>').join('')+'</select></label>'+
    '<label class="f grow">Mês<select id="mm" data-chg="mm">'+ms.map(m=>'<option value="'+m+'"'+(m===S.mYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></label></div>'+
    '<div class="row">'+chip+'<span class="ghosttext">Toda correção guarda quem fez, quando, o motivo e o horário anterior.</span></div>'+
    '<div class="scroll">'+monthTable(S.mPid,S.mYm,true)+'</div></div>'}
 
-function reqChip(r){return r.st==='pend'?'<span class="chip warn">Aguardando coordenador</span>':r.st==='coord'?'<span class="chip acc">Aprovado por coordenador'+(r.coord?': '+esc(r.coord):'')+'</span>':r.st==='ok'?'<span class="chip ok">Aprovado</span>':'<span class="chip bad">Recusado</span>'}
+function reqChip(r){return r.st==='pend'?'<span class="chip warn">Aguardando coordenador</span>':r.st==='coord'?'<span class="chip acc"'+(r.coord?' title="Ok dado por '+esc(r.coord)+'"':'')+'>Aprovado pelo coordenador</span>':r.st==='ok'?'<span class="chip ok">Aprovado</span>':'<span class="chip bad">Recusado</span>'}
 function pedTab(){const co=S.role==='coord';const lab={e:'entrada',a:'saída p/ almoço',v:'volta do almoço',s:'saída'};
   const rs=S.reqs.slice().reverse();
   const open=rs.filter(r=>co?r.st==='pend':(r.st==='pend'||r.st==='coord'));const rest=rs.filter(r=>!open.includes(r));
   const card=r=>{let act='';
     if(co&&r.st==='pend')act=canEdit(r.date)?'<button class="btn small primary" data-act="cok" data-id="'+r.id+'">Dar ok e enviar ao administrador</button><button class="btn small" data-act="reject" data-id="'+r.id+'">Recusar</button>':'<span class="chip">Fora do prazo: só o administrador</span>';
     else if(!co&&(r.st==='pend'||r.st==='coord'))act='<button class="btn small primary" data-act="approve" data-id="'+r.id+'">Aprovar e lançar</button><button class="btn small" data-act="reject" data-id="'+r.id+'">Recusar</button>';
-    return'<div class="alert '+(r.st==='pend'?'warn':'')+'" style="flex-wrap:wrap"><div class="grow"><b>'+esc(person(r.pid).nome)+'</b> pede '+lab[r.f]+' às <span class="mono">'+r.time+'</span> em '+r.date.split('-').reverse().join('/')+'.<br><span class="muted">'+esc(r.motivo)+'</span></div><div class="row">'+reqChip(r)+act+'</div></div>'};
+    return'<div class="alert req '+(r.st==='pend'?'warn':'')+'"><div class="grow"><b>'+esc(person(r.pid).nome)+'</b> pede '+lab[r.f]+' às <span class="mono">'+r.time+'</span> em '+r.date.split('-').reverse().join('/')+'.<br><span class="muted">'+esc(r.motivo)+'</span></div><div class="acts">'+reqChip(r)+act+'</div></div>'};
   return'<div class="card"><h2>'+(co?'Pedidos para o seu ok':'Pedidos de ajuste')+'</h2><p class="muted" style="margin:0">'+(co?'Quando você dá ok, o pedido segue para o administrador marcado como «aprovado por coordenador». O horário só entra na planilha quando o administrador faz a aprovação final.':'Os marcados «aprovado por coordenador» já tiveram o primeiro ok. O horário só entra na planilha quando você aprova.')+'</p>'+
    (open.length?open.map(card).join(''):'<p class="muted">Nenhum pedido esperando.</p>')+'</div>'+
    (rest.length?'<div class="card"><h3>'+(co?'Já enviados ou resolvidos':'Resolvidos')+'</h3>'+rest.map(card).join('')+'</div>':'')}
@@ -525,8 +551,8 @@ function freeTab(){const today=dkey(S.now);const list=PEOPLE.filter(p=>p.free);c
    (adm?'':'<p class="ghosttext">Só o administrador prorroga ou encerra o acesso.</p>')+'</div>'}
 
 function pesTab(){return'<div class="card"><h2>Pessoas e senhas</h2><div class="scroll"><table><thead><tr><th>Nome</th><th>Grupo</th><th>Papel</th><th>Senha</th></tr></thead><tbody>'+
-  PEOPLE.map(p=>'<tr><td><b>'+p.nome+'</b></td><td>'+(p.grp==='clt'?'Horas extras':p.free?'Freelancer':'Diárias')+'</td><td>'+(p.free?'Acesso até '+fdm(p.ate):'Funcionário')+'</td><td><button class="btn small" data-act="reset" data-n="'+p.nome+'">Gerar senha provisória</button></td></tr>').join('')+
-  ADMINS.map(a=>'<tr><td><b>'+a.nome+'</b></td><td>–</td><td>'+(a.role==='adm'?'Administrador':'Coordenador de evento')+'</td><td><button class="btn small" data-act="reset" data-n="'+a.nome+'">Gerar senha provisória</button></td></tr>').join('')+'</tbody></table></div></div>'}
+  PEOPLE.map(p=>'<tr><td><b>'+p.nome+'</b></td><td>'+(p.grp==='clt'?'Horas extras':p.free?'Freelancer':'Diárias')+'</td><td>'+(p.free?'Acesso até '+fdm(p.ate):'Funcionário')+'</td><td><button class="btn small" data-act="reset" data-id="'+p.id+'" data-n="'+p.nome+'">Gerar senha provisória</button></td></tr>').join('')+
+  ADMINS.map(a=>'<tr><td><b>'+a.nome+'</b></td><td>–</td><td>'+(a.role==='adm'?'Administrador':'Coordenador de evento')+'</td><td><button class="btn small" data-act="reset" data-id="'+a.id+'" data-n="'+a.nome+'">Gerar senha provisória</button></td></tr>').join('')+'</tbody></table></div></div>'}
 
 function modalView(){const m=S.modal;if(!m)return'';const p=person(m.pid);const d=S.days[m.pid+'|'+m.date]||{t:{}};
   const fs=p.grp==='clt'?[['e','Entrada'],['a','Saída para almoço'],['v','Volta do almoço'],['s','Saída']]:[['e','Entrada'],['s','Saída']];
@@ -539,8 +565,10 @@ function modalView(){const m=S.modal;if(!m)return'';const p=person(m.pid);const 
 /* ============ ações ============ */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
   if(a==='kind'){S.kind=t.dataset.v||null;render()}
-  else if(a==='login'){const id=$('#u').value;if(S.kind==='emp'){S.user=person(id);S.role='emp';S.screen='emp'}else{const u=ADMINS.find(x=>x.id===id);S.user=u;S.role=u.role;S.screen='adm';S.tab=u.role==='coord'?'mes':'hoje'}render()}
-  else if(a==='logout'){S.screen='login';S.kind=null;S.user=null;S.role=null;S.err='';S.evDraft='';S.evErr='';S.locNote='';render()}
+  else if(a==='login')doLogin();
+  else if(a==='setpw')doSetPw();
+  else if(a==='cancelpw'){S.pend=null;S.screen='login';render()}
+  else if(a==='logout'){S.screen='login';S.kind=null;S.user=null;S.role=null;S.err='';S.evDraft='';S.evErr='';S.locNote='';S.reqNote='';S.reqOpen=false;S.pend=null;rememberDevice(0,0,false);render()}
   else if(a==='tab'){S.tab=t.dataset.v;render()}
   else if(a==='ev'){S.evDraft=t.dataset.v;S.evErr='';render();const i=$('#ev');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
   else if(a==='plus'){S.off+=3600000;S.now=spWall(clockNow()+S.off);render()}
@@ -551,7 +579,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     if(ate<de){S.ferr='A data final não pode ser antes da inicial.';render();return}
     if(ate<dkey(S.now)){S.ferr='A data final já passou. Escolha de hoje em diante.';render();return}
     S.ferr='';PEOPLE.push({id:'f'+Date.now(),nome:n,grp:'dia',free:true,de,ate,ev});
-    toast(n+' adicionado de '+fdm(de)+' até '+fdm(ate)+'. Senha provisória: '+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.floor(10+Math.random()*89))}
+    const np=PEOPLE[PEOPLE.length-1],pc=String(Math.floor(1000+Math.random()*9000));credOf(np.id).tmp=pc;
+    toast(n+' adicionado de '+fdm(de)+' até '+fdm(ate)+'. Senha provisória: '+pc)}
   else if(a==='freeend'){const p=person(t.dataset.id);p.ate=addDays(dkey(S.now),-1);toast('Acesso de '+p.nome+' encerrado. O histórico fica guardado.')}
   else if(a==='freeext'){const p=person(t.dataset.id);p.ate=addDays(p.ate<dkey(S.now)?dkey(S.now):p.ate,1);toast('Acesso de '+p.nome+' vai até '+fdm(p.ate)+'.')}
   else if(a==='resetday'){delete S.days[S.user.id+'|'+dkey(S.now)];render()}
@@ -561,15 +590,17 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='cancel'){S.modal=null;S.err='';render()}
   else if(a==='save')saveAdj();
   else if(a==='cok'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='coord';r.coord=S.user.nome;toast('Ok dado. O pedido seguiu para o administrador como aprovado por coordenador.')}
-  else if(a==='approve'){const r=S.reqs.find(x=>x.id==t.dataset.id);const via=r.st==='coord'?'. Com ok do coordenador ('+r.coord+').':'';r.st='ok';setField(r.pid,r.date,r.f,r.time,'Chefe (administrador)','Pedido do funcionário aprovado: '+r.motivo+via);toast('Pedido aprovado e horário lançado.')}
+  else if(a==='approve'){const r=S.reqs.find(x=>x.id==t.dataset.id);const via=r.st==='coord'?'. Com ok do coordenador ('+r.coord+').':'';r.st='ok';setField(r.pid,r.date,r.f,r.time,'Administrador','Pedido do funcionário aprovado: '+r.motivo+via);toast('Pedido aprovado e horário lançado.')}
   else if(a==='reject'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='rej';r.by=S.user.nome;toast('Pedido recusado.')}
   else if(a==='xlsx')toast('Na versão real, baixa a planilha em .xlsx.');
   else if(a==='addexc'){const v=parseFloat($('#x-v').value.replace(',','.'));
     if(!(v>0)){toast('Digite um número maior que zero, por exemplo 1,2.');return}
     S.exc.push({ym:$('#x-m').value,pid:$('#x-p').value,mult:v});toast('Regra especial adicionada.')}
   else if(a==='rmexc'){S.exc.splice(+t.dataset.i,1);render()}
-  else if(a==='reset'){const c=Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.floor(10+Math.random()*89);toast('Senha provisória de '+t.dataset.n+': '+c+' (troca no primeiro acesso)')}
+  else if(a==='reset'){const c=String(Math.floor(1000+Math.random()*9000)),cr=credOf(t.dataset.id);cr.tmp=c;cr.pw=null;toast('Senha provisória de '+t.dataset.n+': '+c+'. Ela será trocada no primeiro acesso.')}
 });
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='pw')doLogin();else if(id==='pw1'||id==='pw2')doSetPw()});
+document.addEventListener('toggle',e=>{if(e.target.id==='reqd')S.reqOpen=e.target.open},true);
 document.addEventListener('input',e=>{if(e.target.id==='ev'){S.evDraft=e.target.value;if(S.evErr){S.evErr='';const x=document.querySelector('.err.ev');if(x)x.remove()}}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.rule){S.rules[t.dataset.rule]=Math.max(0,Number(t.value)||0);render();return}
@@ -604,8 +635,9 @@ async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const k
     indisponivel:'Este aparelho ou navegador não informou a localização. A batida foi registrada sem local e o RH vai ver isso. Se estiver dentro de outro aplicativo (WhatsApp, Instagram), abra o endereço no Chrome ou no Safari.'})[loc.why];
   toast(nm+' registrada às '+time+(loc.t==='ok'?' · localização registrada (±'+loc.acc+' m)':loc.t==='aprox'?' · local aproximado (±'+loc.acc+' m)':' · SEM localização'))}
 function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').value,m=$('#rq-m').value.trim();
-  if(!d||!t||m.length<5){S.err='Preencha o dia, o horário e o que aconteceu.';render();return}S.err='';
-  S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});toast('Pedido enviado. O administrador vai avaliar.')}
+  if(!d||!t||m.length<5){$('#rerr').textContent='Preencha o dia, o horário e a justificativa (mínimo de 5 caracteres).';return}
+  S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});
+  S.reqNote='Solicitação enviada. Agora entre em contato com o coordenador do evento para que ele confirme o pedido e aprove a alteração do horário. O horário só muda depois da aprovação.';S.reqOpen=true;render()}
 function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||'Não informado',t:{},m:{}};
   const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:{t:'sem'}}}
 function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','a','v','s']:['e','s'];const mot=$('#m-m').value.trim();
@@ -619,6 +651,9 @@ function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','
 
 seedData();
 PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,de:addDays(dkey(NOW0),-1),ate:addDays(dkey(NOW0),4),ev:'Volvo'});
+try{const r=JSON.parse(localStorage.getItem('rh_dev')||'null');
+  if(r&&r.id){const pp=r.kind==='emp'?person(r.id):null;
+    if((pp&&(!pp.free||(pp.de<=dkey(S.now)&&pp.ate>=dkey(S.now))))||(r.kind!=='emp'&&ADMINS.find(x=>x.id===r.id))){S.kind=r.kind;enter(r.id,r.kind)}}}catch(e){}
 setInterval(()=>{S.now=spWall(clockNow()+S.off);updateClock()},1000);
 setInterval(()=>{syncTime()},60000);
 render();
