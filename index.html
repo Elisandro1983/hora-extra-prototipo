@@ -185,9 +185,28 @@ details>summary{cursor:pointer;font-weight:700;font-family:var(--f-display);font
 }
 </style></head><body>
 
-<div id="app"></div>
+<div id="app"><p style="padding:48px 16px;text-align:center;color:var(--muted)">Sincronizando o horário com o servidor…</p></div>
 
 <script>
+(async()=>{
+/* ============ relógio: vem do servidor, nunca do aparelho ============
+   Na abertura a página pergunta a hora ao servidor do site (cabeçalho Date da resposta) e passa a contar com performance.now(),
+   que não muda se alguém mexer no relógio do celular. Ressincroniza a cada minuto. O fuso é sempre o de São Paulo. */
+const TZ='America/Sao_Paulo';
+const CK={base:Date.now(),perf:performance.now(),ok:false};
+function spWall(ms){const p=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ms));
+  const g=t=>+p.find(x=>x.type===t).value;return new Date(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'))}
+async function tryFetch(url,mode){const c=new AbortController(),tm=setTimeout(()=>c.abort(),3500);
+  try{const t0=performance.now();const r=await fetch(url,{method:mode==='json'?'GET':'HEAD',cache:'no-store',signal:c.signal});const t1=performance.now();
+    if(!r.ok)return null;let ms;
+    if(mode==='json'){const j=await r.json();ms=j.unixtime*1000+500}else{const h=r.headers.get('date');if(!h)return null;ms=Date.parse(h)+500}
+    return isFinite(ms)?{base:ms,perf:(t0+t1)/2}:null}catch(e){return null}finally{clearTimeout(tm)}}
+async function syncTime(){let r=null;
+  if(/^https?:$/.test(location.protocol))r=await tryFetch(location.origin+'/?_='+Date.now(),'head');
+  if(!r)r=await tryFetch('https://worldtimeapi.org/api/timezone/America/Sao_Paulo','json');
+  if(r){CK.base=r.base;CK.perf=r.perf;CK.ok=true}return CK.ok}
+await syncTime();
+const clockNow=()=>CK.base+(performance.now()-CK.perf);
 /* ============ dados e regras (fictícios) ============ */
 const EVENTS={Performance:[-25.4421,-49.2778],'Costão':[-27.6869,-48.4981],Volvo:[-25.5003,-49.3369],Viasoft:[-25.4396,-49.2397],Renault:[-25.5301,-49.2013],Expotrade:[-25.4733,-49.2614]};
 const EV_NAMES=Object.keys(EVENTS);
@@ -200,7 +219,13 @@ const HOLS=[
  {d:'2026-10-12',n:'Nossa Senhora Aparecida',t:'Nacional',s:'F'},{d:'2026-11-02',n:'Finados',t:'Nacional',s:'F'},
  {d:'2026-11-15',n:'Proclamação da República',t:'Nacional',s:'F'},{d:'2026-11-20',n:'Consciência Negra',t:'Nacional',s:'F'},
  {d:'2026-12-24',n:'Véspera de Natal',t:'Facultativo',s:'N'},{d:'2026-12-25',n:'Natal',t:'Nacional',s:'F'},
- {d:'2026-12-31',n:'Véspera de Ano Novo',t:'Facultativo',s:'N'},{d:'2027-01-01',n:'Confraternização Universal',t:'Nacional',s:'F'}];
+ {d:'2026-12-31',n:'Véspera de Ano Novo',t:'Facultativo',s:'N'},{d:'2027-01-01',n:'Confraternização Universal',t:'Nacional',s:'F'},
+ {d:'2027-02-08',n:'Carnaval (segunda)',t:'Facultativo',s:'N'},{d:'2027-02-09',n:'Carnaval (terça)',t:'Facultativo',s:'N'},
+ {d:'2027-03-26',n:'Sexta-feira Santa',t:'Nacional',s:'F'},{d:'2027-04-21',n:'Tiradentes',t:'Nacional',s:'F'},
+ {d:'2027-05-01',n:'Dia do Trabalho',t:'Nacional',s:'F'},{d:'2027-05-27',n:'Corpus Christi',t:'Facultativo',s:'N'},
+ {d:'2027-09-07',n:'Independência do Brasil',t:'Nacional',s:'F'},{d:'2027-10-12',n:'Nossa Senhora Aparecida',t:'Nacional',s:'F'},
+ {d:'2027-11-02',n:'Finados',t:'Nacional',s:'F'},{d:'2027-11-15',n:'Proclamação da República',t:'Nacional',s:'F'},
+ {d:'2027-11-20',n:'Consciência Negra',t:'Nacional',s:'F'},{d:'2027-12-25',n:'Natal',t:'Nacional',s:'F'}];
 const WD=['dom','seg','ter','qua','qui','sex','sáb'];
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const pad=n=>String(n).padStart(2,'0');
@@ -231,10 +256,12 @@ const ICO={
  pes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5M16 14.8c2.6 0 4.4 1.4 5 4.2"/></svg>'};
 const GEAR='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-width="3" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4"/></svg>';
 
-const S={screen:'login',kind:null,role:null,user:null,now:new Date(2026,11,2,7,2,0),tab:'hoje',
-  mYm:'2026-12',mPid:'fabio',eYm:'2026-12',sim:'ok',modal:null,toast:null,err:'',simH:12.5,
+const NOW0=spWall(clockNow());
+const MLIST=[2,1,0].map(k=>{const d=new Date(NOW0.getFullYear(),NOW0.getMonth()-k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)});
+const S={screen:'login',kind:null,role:null,user:null,now:new Date(NOW0.getTime()),off:0,tab:'hoje',
+  mYm:MLIST[2],mPid:'fabio',eYm:MLIST[2],sim:'ok',modal:null,toast:null,err:'',simH:12.5,
   rules:{thr1:12,tol1:0,thr2:16,tol2:0,mid:1.5,full:2,garantia:20},exc:[],
-  hol:{},days:{},reqs:[],rhPid:'caua',rhYm:'2026-11'};
+  hol:{},days:{},reqs:[],rhPid:'caua',rhYm:MLIST[1]};
 HOLS.forEach(h=>S.hol[h.d]=h.s);
 
 /* gerador determinístico de histórico */
@@ -242,9 +269,9 @@ function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)
 function locFor(r,ev){const x=r();const c=EVENTS[ev];
   if(x<.88)return{t:'ok',lat:+(c[0]+(r()-.5)*.001).toFixed(5),lng:+(c[1]+(r()-.5)*.001).toFixed(5),acc:8+Math.floor(r()*32)};
   if(x<.95)return{t:'aprox'};return{t:'sem'}}
-function seedData(){
+function seedData(){const TODAY=dkey(NOW0),YEST=addDays(TODAY,-1),nowMin=NOW0.getHours()*60+NOW0.getMinutes();
   PEOPLE.forEach((p,i)=>{const r=rng(1000+i*77);
-    for(let dt=new Date(2026,9,1);dt<=new Date(2026,11,1);dt.setDate(dt.getDate()+1)){
+    for(let dt=new Date(NOW0.getFullYear(),NOW0.getMonth()-2,1),endD=new Date(NOW0.getFullYear(),NOW0.getMonth(),NOW0.getDate()-1);dt<=endD;dt.setDate(dt.getDate()+1)){
       const date=dkey(dt),k=kind(date);
       const pr=p.grp==='dia'?{util:.72,sabado:.22,domingo:.07,feriado:.12}[k]:{util:.86,sabado:.12,domingo:.04,feriado:.08}[k];
       if(r()>pr)continue;
@@ -264,18 +291,22 @@ function seedData(){
       S.days[p.id+'|'+date]=d;
     }});
   /* horários redondos repetidos (João) */
-  for(let n=3;n<=13;n++){const date=ymd(2026,11,n);if(kind(date)!=='util')continue;
+  const PM=new Date(NOW0.getFullYear(),NOW0.getMonth()-1,1);for(let n=3;n<=13;n++){const date=ymd(PM.getFullYear(),PM.getMonth()+1,n);if(kind(date)!=='util')continue;
     S.days['joao|'+date]={pid:'joao',date,ev:'Costão',t:{e:'08:00',s:'18:00'},m:{e:{src:'bateu',loc:{t:'ok',lat:-27.6869,lng:-48.4981,acc:14}},s:{src:'ajuste',by:'Chefe (administrador)',motivo:'Lançado de memória pelo funcionário depois do evento.',orig:null,loc:{t:'sem'}}}}}
   /* saída esquecida ontem */
-  S.days['luidi|2026-12-01']={pid:'luidi',date:'2026-12-01',ev:'Viasoft',t:{e:'07:12'},m:{e:{src:'bateu',loc:{t:'ok',lat:-25.4396,lng:-49.2397,acc:11}}}};
-  delete S.days['evandro|2026-12-01'];
+  S.days['luidi|'+YEST]={pid:'luidi',date:YEST,ev:'Viasoft',t:{e:'07:12'},m:{e:{src:'bateu',loc:{t:'ok',lat:-25.4396,lng:-49.2397,acc:11}}}};
+  delete S.days['evandro|'+YEST];
   /* hoje, até 07:02 */
   PEOPLE.forEach((p,i)=>{if(p.id==='evandro'||p.id==='fabio'||p.id==='caua')return;const r=rng(5000+i);if(r()<.55){
     const ev=EV_NAMES[(i+2)%EV_NAMES.length];
-    S.days[p.id+'|2026-12-02']={pid:p.id,date:'2026-12-02',ev,t:{e:ft(390+Math.floor(r()*70))},m:{e:{src:'bateu',loc:locFor(r,ev)}}}}});
-  S.reqs.push({id:1,pid:'evandro',date:'2026-12-02',f:'e',time:'07:00',motivo:'Celular descarregou antes de chegar no evento.',st:'pend'});
-  S.reqs.push({id:2,pid:'clovis',date:'2026-11-27',f:'s',time:'19:30',motivo:'Esqueci de bater a saída.',st:'ok',coord:'Coordenador de evento'});
-  S.reqs.push({id:3,pid:'leandro',date:'2026-12-01',f:'s',time:'18:40',motivo:'Esqueci de bater a saída no fim do evento.',st:'coord',coord:'Coordenador de evento'});
+    const e=390+Math.floor(r()*70);if(e>=nowMin)return;const t={e:ft(e)};
+    if(p.grp==='clt'){const a=e+270+Math.floor(r()*30),v=a+60+Math.floor(r()*20),sd=v+300+Math.floor(r()*60);if(a<nowMin)t.a=ft(a);if(v<nowMin&&t.a)t.v=ft(v);if(sd<nowMin&&t.v)t.s=ft(sd)}
+    else{const sd=e+600+Math.floor(r()*80);if(sd<nowMin)t.s=ft(sd)}
+    const m={};Object.keys(t).forEach(f=>{m[f]={src:'bateu',loc:locFor(r,ev)}});
+    S.days[p.id+'|'+TODAY]={pid:p.id,date:TODAY,ev,t,m}}});
+  S.reqs.push({id:1,pid:'evandro',date:TODAY,f:'e',time:'07:00',motivo:'Celular descarregou antes de chegar no evento.',st:'pend'});
+  S.reqs.push({id:2,pid:'clovis',date:addDays(TODAY,-5),f:'s',time:'19:30',motivo:'Esqueci de bater a saída.',st:'ok',coord:'Coordenador de evento'});
+  S.reqs.push({id:3,pid:'leandro',date:YEST,f:'s',time:'18:40',motivo:'Esqueci de bater a saída no fim do evento.',st:'coord',coord:'Coordenador de evento'});
 }
 
 /* ============ cálculo ============ */
@@ -298,7 +329,7 @@ function monthStatus(ym){const cur=ymOf(dkey(S.now));if(ym===cur)return'aberto';
   return(ym===prev&&S.now.getDate()<=3)?'janela':'fechado'}
 function deadline(ym){const a=ym.split('-').map(Number);const m=a[1]===12?1:a[1]+1;return'03/'+pad(m)}
 function canEdit(date){if(S.role==='adm')return true;if(S.role==='coord'){const s=monthStatus(ymOf(date));return s==='aberto'||s==='janela'}return false}
-function months(){const cur=ymOf(dkey(S.now));const all=['2026-10','2026-11','2026-12'];
+function months(){const cur=ymOf(dkey(S.now));const all=MLIST.slice();
   if(S.role==='coord')return all.filter(m=>{const s=monthStatus(m);return s==='aberto'||s==='janela'});return all}
 function alerts(){const out=[];const today=dkey(S.now);
   Object.values(S.days).forEach(d=>{if(d.date<today&&d.t.e&&!d.t.s)out.push({c:'bad',t:person(d.pid).nome+' não registrou a saída de '+d.date.split('-').reverse().slice(0,2).join('/')+'.'})});
@@ -315,7 +346,7 @@ function alerts(){const out=[];const today=dkey(S.now);
 const $=s=>document.querySelector(s);
 function render(){
   const body=S.screen==='login'?loginView():S.screen==='emp'?empView():admView();
-  $('#app').innerHTML='<div class="ribbon"><b>PROTÓTIPO</b>dados fictícios · ao recarregar a página, volta ao início</div>'+body+modalView()+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
+  $('#app').innerHTML='<div class="ribbon"><b>PROTÓTIPO</b>dados fictícios · ao recarregar a página, volta ao início · '+(CK.ok?'horário vindo do servidor':'SEM acesso ao servidor de hora: usando o relógio do aparelho')+'</div>'+body+modalView()+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   updateClock();
 }
 function toast(t){S.toast=t;render();clearTimeout(toast.h);toast.h=setTimeout(()=>{S.toast=null;render()},2600)}
@@ -360,14 +391,14 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   steps+
   (next?'<button class="btn punch k-'+next+'" data-act="punch">'+lab[next]+'</button><div class="ghosttext" style="text-align:center">É um botão só: ele sempre mostra o próximo passo. Depois da entrada, vira «'+(p.grp==='clt'?'Saída para o almoço':'Registrar saída')+'».</div>':'<div class="ghosttext" style="text-align:center">Todas as batidas de hoje foram registradas.</div>')+
   '<div class="ghosttext">O horário vem do servidor, você não digita. A localização é pega só no toque, nunca em segundo plano.</div>'+
-  '<div class="alert sim" style="flex-direction:column;align-items:stretch;gap:8px"><b style="font-size:13px">Só no protótipo, para testar</b><div class="row"><select id="sim" style="width:auto" data-chg="sim"><option value="ok"'+(S.sim==='ok'?' selected':'')+'>Celular com GPS</option><option value="pc"'+(S.sim==='pc'?' selected':'')+'>Computador (local aproximado)</option><option value="sem"'+(S.sim==='sem'?' selected':'')+'>GPS negado</option></select><button class="btn small" data-act="plus">Avançar relógio 1 hora</button><button class="btn small" data-act="resetday">Zerar meu dia</button></div><div class="ghosttext">O relógio aqui é simulado: começa às 07:02 e anda sozinho. «Avançar 1 hora» serve para testar um dia inteiro sem esperar, e «Zerar meu dia» deixa você repetir a batida. Nada disso existe na versão real.</div></div>'+
+  '<div class="alert sim" style="flex-direction:column;align-items:stretch;gap:8px"><b style="font-size:13px">Só no protótipo, para testar</b><div class="row"><select id="sim" style="width:auto" data-chg="sim"><option value="ok"'+(S.sim==='ok'?' selected':'')+'>Celular com GPS</option><option value="pc"'+(S.sim==='pc'?' selected':'')+'>Computador (local aproximado)</option><option value="sem"'+(S.sim==='sem'?' selected':'')+'>GPS negado</option></select><button class="btn small" data-act="plus">Avançar relógio 1 hora</button><button class="btn small" data-act="resetday">Zerar meu dia</button></div><div class="ghosttext">O relógio aqui é o horário real do seu aparelho. «Avançar 1 hora» serve para testar um dia inteiro sem esperar (ao recarregar, volta ao normal), e «Zerar meu dia» deixa você repetir a batida. Nada disso existe na versão real.</div></div>'+
   (list?'<div class="punches">'+list+'</div>':'')+'</div>';
   const reqBlock='<details class="card"><summary>Esqueci de bater</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">'+
   '<div class="two"><label class="f">Dia<input id="rq-d" type="date" value="'+today+'" max="'+today+'"></label><label class="f">Batida<select id="rq-f">'+seq.map(f=>'<option value="'+f+'">'+lab[f].replace('Registrar ','').replace(/^./,c=>c.toUpperCase())+'</option>').join('')+'</select></label></div>'+
   '<label class="f">Horário<input id="rq-t" type="time"></label><label class="f">O que aconteceu<textarea id="rq-m" placeholder="Ex.: celular descarregou"></textarea></label>'+(S.err?'<div class="err">'+S.err+'</div>':'')+
   '<button class="btn primary" data-act="request">Enviar pedido ao administrador</button>'+
   (mine.length?'<div class="punches">'+mine.map(r=>'<div><span>'+r.date.split('-').reverse().slice(0,2).join('/')+' · '+r.time+'</span><span>'+reqChip(r)+'</span></div>').join('')+'</div>':'')+'</div></details>';
-  return A+reqBlock+'</div><div class="card"><div class="row between"><h2>Meu mês</h2><select id="eym" data-chg="eym" style="width:auto">'+['2026-12','2026-11','2026-10'].map(m=>'<option value="'+m+'"'+(m===S.eYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></div>'+
+  return A+reqBlock+'</div><div class="card"><div class="row between"><h2>Meu mês</h2><select id="eym" data-chg="eym" style="width:auto">'+MLIST.slice().reverse().map(m=>'<option value="'+m+'"'+(m===S.eYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></div>'+
   '<div class="kpis">'+kp+'</div>'+(p.grp==='dia'&&!p.free?'<div class="bar"><i style="width:'+Math.min(100,sm.dia/S.rules.garantia*100)+'%"></i></div>':'')+
   '<div class="scroll">'+monthTable(p.id,S.eYm,false)+'</div></div></div></div>'}
 
@@ -451,7 +482,7 @@ function rhTab(){const p=person(S.rhPid);const st=monthStatus(S.rhYm);const date
   const table=p.grp==='clt'?'<table><thead><tr><th>Dia</th><th>Sem.</th><th>Entrada</th><th>Almoço</th><th>Volta</th><th>Saída</th><th>Extras</th><th>Obs.</th><th>Evento</th></tr></thead><tbody>'+res+'</tbody><tfoot><tr><td colspan="6">Total do mês</td><td class="mono">'+ft(tk)+'</td><td></td><td></td></tr></tfoot></table>'
    :'<table><thead><tr><th>Dia</th><th>Sem.</th><th>Entrada</th><th>Saída</th><th>Horas</th><th>Diárias</th><th>Obs.</th><th>Evento</th></tr></thead><tbody>'+res+'</tbody><tfoot><tr><td colspan="5">Total de diárias</td><td class="mono">'+nf(tdia)+'</td><td colspan="2"></td></tr>'+(p.free?'':'<tr><td colspan="5">Diárias pagas (mínimo de '+S.rules.garantia+')</td><td class="mono">'+nf(Math.max(tdia,S.rules.garantia))+'</td><td colspan="2"></td></tr>')+'</tfoot></table>';
   return'<div class="card"><h2>Planilha do RH</h2><div class="row"><label class="f grow">Pessoa<select data-chg="rp">'+PEOPLE.map(x=>'<option value="'+x.id+'"'+(x.id===S.rhPid?' selected':'')+'>'+x.nome+'</option>').join('')+'</select></label>'+
-   '<label class="f grow">Mês<select data-chg="rm">'+['2026-10','2026-11','2026-12'].map(m=>'<option value="'+m+'"'+(m===S.rhYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></label></div>'+
+   '<label class="f grow">Mês<select data-chg="rm">'+MLIST.map(m=>'<option value="'+m+'"'+(m===S.rhYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></label></div>'+
    '<div class="row"><span class="chip '+(ready?'ok':'warn')+'">'+msg+'</span><button class="btn primary" data-act="xlsx"'+(ready?'':' disabled')+'>Baixar .xlsx</button></div>'+
    '<p class="sheetnote">Mesmo desenho da aba do Dropbox: um dia por linha, horários e total de extras. O bloco de resumo com valores em R$ não vai para o RH. O botão de download funciona na versão real.</p>'+
    '<div class="scroll">'+table+'</div></div>'}
@@ -464,7 +495,7 @@ function regTab(){const R=S.rules;const f=(k,l,u,st)=>'<label class="f">'+l+'<di
    '<div class="alert"><label class="f" style="flex:0 0 150px">Simulador: horas no dia<input id="simh" data-chg="simh" type="number" step="0.25" min="0" value="'+S.simH+'"></label><div>Um dia de <b>'+fh(min)+'</b> vale <b>'+nf(sim)+' diária'+(sim===1?'':'s')+'</b>.</div></div></div>'+
    '<div class="card"><h2>Domingo e feriado</h2><p class="muted" style="margin:0">Por padrão contam como diária normal. Para um mês ou funcionário específico, o administrador cria uma regra especial.</p>'+
    (S.exc.length?'<div class="punches">'+S.exc.map((x,i)=>'<div><span>'+ymLabel(x.ym)+' · '+(x.pid==='all'?'todos os diaristas':person(x.pid).nome)+' · domingo e feriado valem ×'+nf(x.mult)+'</span><button class="btn small" data-act="rmexc" data-i="'+i+'">Remover</button></div>').join('')+'</div>':'<p class="ghosttext">Nenhuma regra especial.</p>')+
-   '<div class="two"><label class="f">Mês<select id="x-m">'+['2026-10','2026-11','2026-12'].map(m=>'<option value="'+m+'">'+ymLabel(m)+'</option>').join('')+'</select></label>'+
+   '<div class="two"><label class="f">Mês<select id="x-m">'+MLIST.map(m=>'<option value="'+m+'">'+ymLabel(m)+'</option>').join('')+'</select></label>'+
    '<label class="f">Quem<select id="x-p"><option value="all">Todos os diaristas</option>'+PEOPLE.filter(p=>p.grp==='dia').map(p=>'<option value="'+p.id+'">'+p.nome+'</option>').join('')+'</select></label>'+
    '<label class="f">Vale (multiplicador)<input id="x-v" type="text" inputmode="decimal" value="1" placeholder="Ex.: 1,2"></label></div><div class="ghosttext">1 é a diária normal. O administrador digita o valor que quiser: 1,2 paga 20% a mais, 1,5 paga uma vez e meia, 2 paga o dobro.</div><button class="btn primary" data-act="addexc">Adicionar regra especial</button></div>'}
 
@@ -501,7 +532,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='login'){const id=$('#u').value;if(S.kind==='emp'){S.user=person(id);S.role='emp';S.screen='emp'}else{const u=ADMINS.find(x=>x.id===id);S.user=u;S.role=u.role;S.screen='adm';S.tab=u.role==='coord'?'mes':'hoje'}render()}
   else if(a==='logout'){S.screen='login';S.kind=null;S.user=null;S.role=null;S.err='';render()}
   else if(a==='tab'){S.tab=t.dataset.v;render()}
-  else if(a==='plus'){S.now=new Date(S.now.getTime()+3600000);render()}
+  else if(a==='plus'){S.off+=3600000;S.now=spWall(clockNow()+S.off);render()}
   else if(a==='addfree'){const n=$('#fr-n').value.trim(),ev=$('#fr-e').value.trim(),de=$('#fr-i').value,ate=$('#fr-d').value;
     if(n.length<2){S.ferr='Escreva o nome do freelancer.';render();return}
     if(ev.length<2){S.ferr='Escreva o nome do evento.';render();return}
@@ -558,8 +589,10 @@ function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','
   S.modal=null;S.err='';toast('Ajuste salvo com o seu nome, a data e o motivo.')}
 
 seedData();
-PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,de:'2026-12-01',ate:'2026-12-06',ev:'Volvo'});
-setInterval(()=>{S.now=new Date(S.now.getTime()+1000);updateClock()},1000);
+PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,de:addDays(dkey(NOW0),-1),ate:addDays(dkey(NOW0),4),ev:'Volvo'});
+setInterval(()=>{S.now=spWall(clockNow()+S.off);updateClock()},1000);
+setInterval(()=>{syncTime()},60000);
 render();
+})();
 </script>
 </body></html>
