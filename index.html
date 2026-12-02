@@ -388,10 +388,10 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   const A='<div class="wrap emp"><div class="top">'+brand(esc(p.nome)+' · '+(p.grp==='clt'?'horas extras':p.free?'freelancer até '+fdm(p.ate):'diárias'))+'<button class="btn small" data-act="logout">Sair</button></div><div class="empgrid"><div class="stack">'+
   '<div class="card"><div class="clockbox"><span class="eyebrow">Horário do servidor</span><div class="clock" id="clock"></div><div class="date">'+cap(WD[dt.getDay()])+', '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear()+'</div></div>'+
   holBanner(today)+'<div class="status">'+st+'</div>'+evSel+
-  steps+
-  (next?'<button class="btn punch k-'+next+'" data-act="punch">'+lab[next]+'</button><div class="ghosttext" style="text-align:center">É um botão só: ele sempre mostra o próximo passo. Depois da entrada, vira «'+(p.grp==='clt'?'Saída para o almoço':'Registrar saída')+'».</div>':'<div class="ghosttext" style="text-align:center">Todas as batidas de hoje foram registradas.</div>')+
-  '<div class="ghosttext">O horário vem do servidor, você não digita. A localização é pega só no toque, nunca em segundo plano.</div>'+
-  '<div class="alert sim" style="flex-direction:column;align-items:stretch;gap:8px"><b style="font-size:13px">Só no protótipo, para testar</b><div class="row"><select id="sim" style="width:auto" data-chg="sim"><option value="ok"'+(S.sim==='ok'?' selected':'')+'>Celular com GPS</option><option value="pc"'+(S.sim==='pc'?' selected':'')+'>Computador (local aproximado)</option><option value="sem"'+(S.sim==='sem'?' selected':'')+'>GPS negado</option></select><button class="btn small" data-act="plus">Avançar relógio 1 hora</button><button class="btn small" data-act="resetday">Zerar meu dia</button></div><div class="ghosttext">O relógio aqui é o horário real do seu aparelho. «Avançar 1 hora» serve para testar um dia inteiro sem esperar (ao recarregar, volta ao normal), e «Zerar meu dia» deixa você repetir a batida. Nada disso existe na versão real.</div></div>'+
+  steps+(S.locNote?'<div class="alert warn">'+esc(S.locNote)+'</div>':'')+
+  (next?'<button class="btn punch k-'+next+'" data-act="punch"'+(S.busy?' disabled':'')+'>'+(S.busy?'Obtendo localização…':lab[next])+'</button><div class="ghosttext" style="text-align:center">É um botão só: ele sempre mostra o próximo passo. Depois da entrada, vira «'+(p.grp==='clt'?'Saída para o almoço':'Registrar saída')+'».</div>':'<div class="ghosttext" style="text-align:center">Todas as batidas de hoje foram registradas.</div>')+
+  '<div class="ghosttext">O horário vem do servidor, você não digita. A localização do aparelho é pega só no toque do botão, nunca em segundo plano, e fica guardada junto com a batida.</div>'+
+  '<div class="alert sim" style="flex-direction:column;align-items:stretch;gap:8px"><b style="font-size:13px">Só no protótipo, para testar</b><div class="row"><button class="btn small" data-act="plus">Avançar relógio 1 hora</button><button class="btn small" data-act="resetday">Zerar meu dia</button></div><div class="ghosttext">O relógio aqui é o horário real do seu aparelho. «Avançar 1 hora» serve para testar um dia inteiro sem esperar (ao recarregar, volta ao normal), e «Zerar meu dia» deixa você repetir a batida. Nada disso existe na versão real. A localização, ao contrário, é a real do seu aparelho: o navegador pede permissão na primeira batida.</div></div>'+
   (list?'<div class="punches">'+list+'</div>':'')+'</div>';
   const reqBlock='<details class="card"><summary>Esqueci de bater</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">'+
   '<div class="two"><label class="f">Dia<input id="rq-d" type="date" value="'+today+'" max="'+today+'"></label><label class="f">Batida<select id="rq-f">'+seq.map(f=>'<option value="'+f+'">'+lab[f].replace('Registrar ','').replace(/^./,c=>c.toUpperCase())+'</option>').join('')+'</select></label></div>'+
@@ -402,8 +402,12 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   '<div class="kpis">'+kp+'</div>'+(p.grp==='dia'&&!p.free?'<div class="bar"><i style="width:'+Math.min(100,sm.dia/S.rules.garantia*100)+'%"></i></div>':'')+
   '<div class="scroll">'+monthTable(p.id,S.eYm,false)+'</div></div></div></div>'}
 
-function locHtml(l){if(!l)return'';if(l.t==='ok')return'<a class="loc ok" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat='+l.lat+'&amp;mlon='+l.lng+'#map=17/'+l.lat+'/'+l.lng+'">● ±'+l.acc+' m</a>';
-  return l.t==='aprox'?'<span class="loc aprox">◐ aprox.</span>':'<span class="loc sem">○ sem local</span>'}
+function locHtml(l){if(!l)return'';
+  const mapA=(cls,txt)=>'<a class="loc '+cls+'" target="_blank" rel="noopener" title="Abrir no mapa" href="https://www.openstreetmap.org/?mlat='+l.lat+'&amp;mlon='+l.lng+'#map=17/'+l.lat+'/'+l.lng+'">'+txt+'</a>';
+  if(l.t==='ok')return mapA('ok','● ±'+l.acc+' m');
+  if(l.t==='aprox')return l.lat!=null?mapA('aprox','◐ aprox. ±'+l.acc+' m'):'<span class="loc aprox">◐ aprox.</span>';
+  const why={negado:'permissão negada',tempo:'demorou demais',indisponivel:'aparelho sem sinal de localização'}[l.why];
+  return'<span class="loc sem"'+(why?' title="'+why+'"':'')+'>○ sem local</span>'}
 function tcell(d,f){const v=d&&d.t[f];if(!v)return'<span class="muted">–</span>';const m=d.m[f];
   return v+(m&&m.src==='ajuste'?'<span class="adj" title="'+esc('Ajustado por '+m.by+'. '+m.motivo+(m.orig?' Horário original: '+m.orig+'.':''))+'">aj.</span>':'')}
 function monthTable(pid,ym,edit){const p=person(pid);const dates=monthDates(ym);if(!dates.length)return'<p class="muted">Nada neste mês.</p>';
@@ -567,14 +571,29 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(c==='hol')S.hol[t.dataset.d]=t.value;
   render()});
 
-function newLoc(){const x=Math.random();if(S.sim==='sem')return{t:'sem'};if(S.sim==='pc')return{t:'aprox'};return{t:'ok',lat:-25.4396,lng:-49.2397,acc:8+Math.floor(x*22)}}
-function punch(){const p=S.user,today=dkey(S.now);const key=p.id+'|'+today;let d=S.days[key];
+function getLoc(){return new Promise(res=>{
+  if(!navigator.geolocation||!window.isSecureContext)return res({t:'sem',why:'indisponivel'});
+  let done=false;const fin=v=>{if(!done){done=true;res(v)}};
+  setTimeout(()=>fin({t:'sem',why:'tempo'}),15000);
+  navigator.geolocation.getCurrentPosition(pos=>{const c=pos.coords,acc=Math.max(1,Math.round(c.accuracy||0));
+      fin({t:acc<=150?'ok':'aprox',lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc})},
+    err=>fin({t:'sem',why:err&&err.code===1?'negado':err&&err.code===3?'tempo':'indisponivel'}),
+    {enableHighAccuracy:true,timeout:12000,maximumAge:0})})}
+async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const key=p.id+'|'+today;let d=S.days[key];
   const seq=p.grp==='clt'?['e','a','v','s']:['e','s'];const f=seq.find(x=>!(d&&d.t[x]));if(!f)return;
-  if(!d){d=S.days[key]={pid:p.id,date:today,ev:$('#ev')?$('#ev').value:(p.free&&p.ev)||EV_NAMES[0],t:{},m:{}}}
-  const time=pad(S.now.getHours())+':'+pad(S.now.getMinutes());const loc=newLoc();
+  const time=pad(S.now.getHours())+':'+pad(S.now.getMinutes());const evSel=$('#ev')?$('#ev').value:null;
+  S.busy=true;render();
+  const loc=await getLoc();
+  S.busy=false;if(S.user!==p){render();return}
+  d=S.days[key];if(!d){d=S.days[key]={pid:p.id,date:today,ev:evSel||(p.free&&p.ev)||EV_NAMES[0],t:{},m:{}}}
   d.t[f]=time;d.m[f]={src:'bateu',loc};
   const nm={e:'Entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Saída'}[f];
-  toast(nm+' registrada às '+time+(loc.t==='ok'?' · localização ok':loc.t==='aprox'?' · local aproximado':' · sem localização'))}
+  if(loc.t==='ok')S.locNote='';
+  else if(loc.t==='aprox')S.locNote='Local aproximado (±'+loc.acc+' m). Isso é comum no computador. No celular, ligue o GPS para registrar com mais precisão.';
+  else S.locNote=({negado:'A localização está bloqueada neste aparelho, então a batida foi registrada SEM local e o RH vai ver isso. Para liberar: toque no cadeado ao lado do endereço, escolha Permissões, Localização, Permitir, e recarregue a página.',
+    tempo:'Não deu para obter a localização a tempo (sinal fraco). A batida foi registrada sem local e o RH vai ver isso. Vá para um lugar aberto e tente na próxima batida.',
+    indisponivel:'Este aparelho ou navegador não informou a localização. A batida foi registrada sem local e o RH vai ver isso. Se estiver dentro de outro aplicativo (WhatsApp, Instagram), abra o endereço no Chrome ou no Safari.'})[loc.why];
+  toast(nm+' registrada às '+time+(loc.t==='ok'?' · localização registrada (±'+loc.acc+' m)':loc.t==='aprox'?' · local aproximado (±'+loc.acc+' m)':' · SEM localização'))}
 function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').value,m=$('#rq-m').value.trim();
   if(!d||!t||m.length<5){S.err='Preencha o dia, o horário e o que aconteceu.';render();return}S.err='';
   S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});toast('Pedido enviado. O administrador vai avaliar.')}
