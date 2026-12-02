@@ -329,7 +329,7 @@ function loginView(){
    '<div class="keys"><button class="key" data-act="kind" data-v="emp"><span class="ki">'+ICO.emp+'</span><span class="kt"><b>Cartão ponto</b><span>Registrar entrada e saída e ver meu mês.</span></span><span class="ka" aria-hidden="true">→</span></button>'+
    '<button class="key" data-act="kind" data-v="coord"><span class="ki">'+ICO.coord+'</span><span class="kt"><b>Coordenador</b><span>Adicionar freelancers e corrigir horários atrasados.</span></span><span class="ka" aria-hidden="true">→</span></button>'+
    '<p class="ghosttext">O botão só leva ao login certo. O que cada pessoa pode ver é decidido pelo servidor, a partir do cadastro, e não pela escolha do botão.</p></div></div>';
-  const list=S.kind==='emp'?PEOPLE.filter(p=>!p.free||p.ate>=dkey(S.now)).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+(p.free?' (freelancer)':'')+'</option>').join(''):ADMINS.filter(a=>a.role===(S.kind==='coord'?'coord':'adm')).map(a=>'<option value="'+a.id+'">'+a.nome+'</option>').join('');
+  const list=S.kind==='emp'?PEOPLE.filter(p=>!p.free||(p.de<=dkey(S.now)&&p.ate>=dkey(S.now))).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+(p.free?' (freelancer)':'')+'</option>').join(''):ADMINS.filter(a=>a.role===(S.kind==='coord'?'coord':'adm')).map(a=>'<option value="'+a.id+'">'+a.nome+'</option>').join('');
   return'<div class="wrap" style="padding-top:8vh"><div class="hello">'+brand(({emp:'Cartão ponto',coord:'Entrada do coordenador',adm:'Entrada do administrador'})[S.kind])+'</div><div class="card"><h2>Entrar</h2>'+
    '<label class="f">Nome<select id="u">'+list+'</select></label><label class="f">Senha<input id="pw" type="password" placeholder="No protótipo, qualquer senha serve" autocomplete="off"></label>'+
    '<button class="btn primary" data-act="login">Entrar</button><button class="btn ghost" data-act="kind" data-v="">Voltar</button>'+
@@ -346,7 +346,7 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   const dt=S.now;
   let st;if(!d||!d.t.e)st='<span class="chip">Fora do expediente</span>';else if(!next)st='<span class="chip ok">Dia encerrado</span>';
   else if(p.grp==='clt'&&d.t.a&&!d.t.v)st='<span class="chip warn">No almoço desde '+d.t.a+'</span>';else st='<span class="chip live">Em expediente desde '+d.t.e+'</span>';
-  const evSel=(!d||!d.t.e)?'<label class="f">Evento ou cliente<select id="ev">'+EV_NAMES.map(e=>'<option'+(p.ev===e?' selected':'')+'>'+e+'</option>').join('')+'</select></label>':'<div class="muted">Evento: <b style="color:var(--ink)">'+esc(d.ev)+'</b></div>';
+  const evSel=p.free?'<div class="muted">Evento: <b style="color:var(--ink)">'+esc((d&&d.ev)||p.ev)+'</b></div>':(!d||!d.t.e)?'<label class="f">Evento ou cliente<select id="ev">'+EV_NAMES.map(e=>'<option'+(p.ev===e?' selected':'')+'>'+e+'</option>').join('')+'</select></label>':'<div class="muted">Evento: <b style="color:var(--ink)">'+esc(d.ev)+'</b></div>';
   const list=seq.filter(f=>d&&d.t[f]).map(f=>'<div><span>'+lab[f].replace('Registrar ','').replace(/^./,c=>c.toUpperCase())+'</span><span class="mono">'+d.t[f]+' '+locHtml(d.m[f]&&d.m[f].loc)+'</span></div>').join('');
   const mine=S.reqs.filter(r=>r.pid===p.id);
   const sm=summary(p.id,S.eYm);
@@ -472,13 +472,14 @@ function ferTab(){return'<div class="card"><h2>Feriados e pontos facultativos</h
   HOLS.map(h=>'<tr><td class="mono">'+h.d.split('-').reverse().join('/')+'</td><td>'+h.n+'</td><td>'+h.t+'</td><td><select data-chg="hol" data-d="'+h.d+'" style="width:auto"><option value="F"'+(S.hol[h.d]==='F'?' selected':'')+'>Feriado (100%)</option><option value="N"'+(S.hol[h.d]==='N'?' selected':'')+'>Dia normal</option></select></td></tr>').join('')+'</tbody></table></div></div>'}
 
 function freeTab(){const today=dkey(S.now);const list=PEOPLE.filter(p=>p.free);const adm=S.role==='adm';
-  return'<div class="card"><h2>Freelancers do evento</h2><p class="muted" style="margin:0">Cada freelancer recebe o mesmo cartão ponto da equipe, com senha própria, e vê só o próprio mês. O acesso vale até a data escolhida. Depois disso ele não entra mais, e o histórico continua guardado para o RH.</p>'+
+  return'<div class="card"><h2>Freelancers do evento</h2><p class="muted" style="margin:0">Cada freelancer recebe o mesmo cartão ponto da equipe, com senha própria, e vê só o próprio mês. O acesso vale do dia inicial ao dia final escolhidos. Fora desse período ele não entra, e o histórico continua guardado para o RH.</p>'+
    '<div class="two"><label class="f">Nome<input id="fr-n" type="text" placeholder="Nome do freelancer" autocomplete="off"></label>'+
-   '<label class="f">Evento<select id="fr-e">'+EV_NAMES.map(e=>'<option>'+e+'</option>').join('')+'</select></label>'+
+   '<label class="f">Evento<input id="fr-e" type="text" placeholder="Digite o nome do evento" autocomplete="off"></label>'+
+   '<label class="f">Acesso de<input id="fr-i" type="date" value="'+today+'" min="'+today+'"></label>'+
    '<label class="f">Acesso até<input id="fr-d" type="date" value="'+addDays(today,5)+'" min="'+today+'"></label></div>'+
    (S.ferr?'<div class="err">'+S.ferr+'</div>':'')+'<button class="btn primary" data-act="addfree">Adicionar freelancer</button></div>'+
-   '<div class="card"><h2>Freelancers cadastrados</h2>'+(list.length?'<div class="scroll"><table><thead><tr><th>Nome</th><th>Evento</th><th>Acesso até</th><th>Situação</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+
-   list.map(p=>{const on=p.ate>=today;return'<tr><td><b>'+esc(p.nome)+'</b></td><td>'+esc(p.ev)+'</td><td class="mono">'+fdm(p.ate)+'</td><td><span class="chip '+(on?'ok':'')+'">'+(on?'Ativo':'Acesso encerrado')+'</span></td>'+
+   '<div class="card"><h2>Freelancers cadastrados</h2>'+(list.length?'<div class="scroll"><table><thead><tr><th>Nome</th><th>Evento</th><th>Acesso de</th><th>Acesso até</th><th>Situação</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+
+   list.map(p=>{const on=p.de<=today&&p.ate>=today,fut=p.de>today;return'<tr><td><b>'+esc(p.nome)+'</b></td><td>'+esc(p.ev)+'</td><td class="mono">'+fdm(p.de)+'</td><td class="mono">'+fdm(p.ate)+'</td><td><span class="chip '+(on?'ok':fut?'warn':'')+'">'+(on?'Ativo':fut?'Começa em '+fdm(p.de):'Acesso encerrado')+'</span></td>'+
     (adm?'<td><div class="row"><button class="btn small" data-act="freeext" data-id="'+p.id+'">Prorrogar 1 dia</button><button class="btn small" data-act="freeend" data-id="'+p.id+'">Encerrar agora</button></div></td>':'')+'</tr>'}).join('')+'</tbody></table></div>':'<p class="muted">Nenhum freelancer.</p>')+
    (adm?'':'<p class="ghosttext">Só o administrador prorroga ou encerra o acesso.</p>')+'</div>'}
 
@@ -490,7 +491,7 @@ function modalView(){const m=S.modal;if(!m)return'';const p=person(m.pid);const 
   const fs=p.grp==='clt'?[['e','Entrada'],['a','Saída para almoço'],['v','Volta do almoço'],['s','Saída']]:[['e','Entrada'],['s','Saída']];
   return'<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>'+(d.t.e?'Corrigir':'Lançar')+' · '+p.nome+' · '+m.date.split('-').reverse().slice(0,2).join('/')+'</h2>'+
    '<div class="two">'+fs.map(x=>'<label class="f">'+x[1]+'<input id="m-'+x[0]+'" type="time" value="'+(d.t[x[0]]||'')+'"></label>').join('')+'</div>'+
-   (p.grp==='dia'&&!d.ev?'<label class="f">Evento<select id="m-ev">'+EV_NAMES.map(e=>'<option>'+e+'</option>').join('')+'</select></label>':'')+
+   (p.grp==='dia'&&!d.ev?(p.free?'<label class="f">Evento<input id="m-ev" type="text" value="'+esc(p.ev)+'"></label>':'<label class="f">Evento<select id="m-ev">'+EV_NAMES.map(e=>'<option>'+e+'</option>').join('')+'</select></label>'):'')+
    '<label class="f">Motivo (obrigatório)<textarea id="m-m" placeholder="Ex.: funcionário avisou às 9h que esqueceu de bater às 7h"></textarea></label>'+
    (S.err?'<div class="err">'+S.err+'</div>':'')+'<div class="row"><button class="btn primary" data-act="save">Salvar ajuste</button><button class="btn" data-act="cancel">Cancelar</button></div></div></div>'}
 
@@ -501,11 +502,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='logout'){S.screen='login';S.kind=null;S.user=null;S.role=null;S.err='';render()}
   else if(a==='tab'){S.tab=t.dataset.v;render()}
   else if(a==='plus'){S.now=new Date(S.now.getTime()+3600000);render()}
-  else if(a==='addfree'){const n=$('#fr-n').value.trim(),ev=$('#fr-e').value,ate=$('#fr-d').value;
+  else if(a==='addfree'){const n=$('#fr-n').value.trim(),ev=$('#fr-e').value.trim(),de=$('#fr-i').value,ate=$('#fr-d').value;
     if(n.length<2){S.ferr='Escreva o nome do freelancer.';render();return}
-    if(!ate||ate<dkey(S.now)){S.ferr='Escolha uma data de hoje em diante.';render();return}
-    S.ferr='';PEOPLE.push({id:'f'+Date.now(),nome:n,grp:'dia',free:true,ate,ev});
-    toast(n+' adicionado até '+fdm(ate)+'. Senha provisória: '+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.floor(10+Math.random()*89))}
+    if(ev.length<2){S.ferr='Escreva o nome do evento.';render();return}
+    if(!de||!ate){S.ferr='Escolha as duas datas: de e até.';render();return}
+    if(ate<de){S.ferr='A data final não pode ser antes da inicial.';render();return}
+    if(ate<dkey(S.now)){S.ferr='A data final já passou. Escolha de hoje em diante.';render();return}
+    S.ferr='';PEOPLE.push({id:'f'+Date.now(),nome:n,grp:'dia',free:true,de,ate,ev});
+    toast(n+' adicionado de '+fdm(de)+' até '+fdm(ate)+'. Senha provisória: '+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.floor(10+Math.random()*89))}
   else if(a==='freeend'){const p=person(t.dataset.id);p.ate=addDays(dkey(S.now),-1);toast('Acesso de '+p.nome+' encerrado. O histórico fica guardado.')}
   else if(a==='freeext'){const p=person(t.dataset.id);p.ate=addDays(p.ate<dkey(S.now)?dkey(S.now):p.ate,1);toast('Acesso de '+p.nome+' vai até '+fdm(p.ate)+'.')}
   else if(a==='resetday'){delete S.days[S.user.id+'|'+dkey(S.now)];render()}
@@ -535,7 +539,7 @@ document.addEventListener('change',e=>{const t=e.target;
 function newLoc(){const x=Math.random();if(S.sim==='sem')return{t:'sem'};if(S.sim==='pc')return{t:'aprox'};return{t:'ok',lat:-25.4396,lng:-49.2397,acc:8+Math.floor(x*22)}}
 function punch(){const p=S.user,today=dkey(S.now);const key=p.id+'|'+today;let d=S.days[key];
   const seq=p.grp==='clt'?['e','a','v','s']:['e','s'];const f=seq.find(x=>!(d&&d.t[x]));if(!f)return;
-  if(!d){d=S.days[key]={pid:p.id,date:today,ev:$('#ev')?$('#ev').value:EV_NAMES[0],t:{},m:{}}}
+  if(!d){d=S.days[key]={pid:p.id,date:today,ev:$('#ev')?$('#ev').value:(p.free&&p.ev)||EV_NAMES[0],t:{},m:{}}}
   const time=pad(S.now.getHours())+':'+pad(S.now.getMinutes());const loc=newLoc();
   d.t[f]=time;d.m[f]={src:'bateu',loc};
   const nm={e:'Entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Saída'}[f];
@@ -543,7 +547,7 @@ function punch(){const p=S.user,today=dkey(S.now);const key=p.id+'|'+today;let d
 function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').value,m=$('#rq-m').value.trim();
   if(!d||!t||m.length<5){S.err='Preencha o dia, o horário e o que aconteceu.';render();return}S.err='';
   S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});toast('Pedido enviado. O administrador vai avaliar.')}
-function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:EV_NAMES[0],t:{},m:{}};
+function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||EV_NAMES[0],t:{},m:{}};
   const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:{t:'sem'}}}
 function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','a','v','s']:['e','s'];const mot=$('#m-m').value.trim();
   if(mot.length<5){S.err='Escreva o motivo. Ele fica registrado para o RH.';render();return}
@@ -554,7 +558,7 @@ function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','
   S.modal=null;S.err='';toast('Ajuste salvo com o seu nome, a data e o motivo.')}
 
 seedData();
-PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,ate:'2026-12-06',ev:'Volvo'});
+PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,de:'2026-12-01',ate:'2026-12-06',ev:'Volvo'});
 setInterval(()=>{S.now=new Date(S.now.getTime()+1000);updateClock()},1000);
 render();
 </script>
