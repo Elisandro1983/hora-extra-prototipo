@@ -175,6 +175,11 @@ tfoot td{font-weight:600;border-bottom:0;border-top:2px solid var(--ink)}
 .modal h2{font-size:24px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--primary);color:var(--on-primary);padding:11px 18px;border-radius:14px;font-size:14px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 16px 40px -12px rgba(0,0,0,.5)}
 .err{color:var(--bad);font-size:13px}
+.recent{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.recent small{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-right:2px}
+.chipbtn{border:1px solid var(--line);background:var(--raise);border-radius:999px;padding:5px 13px;cursor:pointer;font-size:13.5px;min-height:34px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chipbtn:hover{border-color:var(--accent);color:var(--accent)}
+.chipbtn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 details>summary{cursor:pointer;font-weight:700;font-family:var(--f-display);font-size:19px;letter-spacing:.03em;text-transform:uppercase}
 .sheetnote{font-size:13px;color:var(--muted)}
 .ghosttext{font-size:13px;color:var(--muted)}
@@ -370,6 +375,9 @@ function holBanner(date){const k=kind(date);const h=HOLS.find(x=>x.d===date);
   if(S.hol[date]==='F')return'<div class="banner hol">Hoje é feriado'+(h?': '+h.n:'')+'. Se você trabalhar, o RH vê o dia marcado como feriado.</div>';
   if(k==='domingo')return'<div class="banner hol">Hoje é domingo.</div>';return''}
 
+function normEv(v,pid){v=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);const m=recentEvents(pid,50).find(e=>e.toLowerCase()===v.toLowerCase());return m||v}
+function recentEvents(pid,n){n=n||6;const seen=new Set(),out=[];
+  Object.values(S.days).filter(d=>d.pid===pid&&d.ev&&d.ev!=='Não informado').sort((a,b)=>b.date.localeCompare(a.date)).forEach(d=>{const k=d.ev.toLowerCase();if(!seen.has(k)&&out.length<n){seen.add(k);out.push(d.ev)}});return out}
 function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|'+today];
   const seq=p.grp==='clt'?['e','a','v','s']:['e','s'];
   const lab={e:'Registrar entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Registrar saída'};
@@ -377,7 +385,7 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   const dt=S.now;
   let st;if(!d||!d.t.e)st='<span class="chip">Fora do expediente</span>';else if(!next)st='<span class="chip ok">Dia encerrado</span>';
   else if(p.grp==='clt'&&d.t.a&&!d.t.v)st='<span class="chip warn">No almoço desde '+d.t.a+'</span>';else st='<span class="chip live">Em expediente desde '+d.t.e+'</span>';
-  const evSel=p.free?'<div class="muted">Evento: <b style="color:var(--ink)">'+esc((d&&d.ev)||p.ev)+'</b></div>':(!d||!d.t.e)?'<label class="f">Evento ou cliente<select id="ev">'+EV_NAMES.map(e=>'<option'+(p.ev===e?' selected':'')+'>'+e+'</option>').join('')+'</select></label>':'<div class="muted">Evento: <b style="color:var(--ink)">'+esc(d.ev)+'</b></div>';
+  const evSel=p.free?'<div class="muted">Evento: <b style="color:var(--ink)">'+esc((d&&d.ev)||p.ev)+'</b></div>':(!d||!d.t.e)?'<label class="f">Evento ou cliente<input id="ev" type="text" maxlength="60" placeholder="Digite o evento ou cliente" autocomplete="off" value="'+esc(S.evDraft||'')+'"></label>'+(S.evErr?'<div class="err ev">'+esc(S.evErr)+'</div>':'')+(recentEvents(p.id).length?'<div class="recent"><small>Recentes</small>'+recentEvents(p.id).map(e=>'<button type="button" class="chipbtn'+((S.evDraft||'').toLowerCase()===e.toLowerCase()?' on':'')+'" data-act="ev" data-v="'+esc(e)+'">'+esc(e)+'</button>').join('')+'</div>':''):'<div class="muted">Evento: <b style="color:var(--ink)">'+esc(d.ev)+'</b></div>';
   const list=seq.filter(f=>d&&d.t[f]).map(f=>'<div><span>'+lab[f].replace('Registrar ','').replace(/^./,c=>c.toUpperCase())+'</span><span class="mono">'+d.t[f]+' '+locHtml(d.m[f]&&d.m[f].loc)+'</span></div>').join('');
   const mine=S.reqs.filter(r=>r.pid===p.id);
   const sm=summary(p.id,S.eYm);
@@ -526,7 +534,7 @@ function modalView(){const m=S.modal;if(!m)return'';const p=person(m.pid);const 
   const fs=p.grp==='clt'?[['e','Entrada'],['a','Saída para almoço'],['v','Volta do almoço'],['s','Saída']]:[['e','Entrada'],['s','Saída']];
   return'<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>'+(d.t.e?'Corrigir':'Lançar')+' · '+p.nome+' · '+m.date.split('-').reverse().slice(0,2).join('/')+'</h2>'+
    '<div class="two">'+fs.map(x=>'<label class="f">'+x[1]+'<input id="m-'+x[0]+'" type="time" value="'+(d.t[x[0]]||'')+'"></label>').join('')+'</div>'+
-   (p.grp==='dia'&&!d.ev?(p.free?'<label class="f">Evento<input id="m-ev" type="text" value="'+esc(p.ev)+'"></label>':'<label class="f">Evento<select id="m-ev">'+EV_NAMES.map(e=>'<option>'+e+'</option>').join('')+'</select></label>'):'')+
+   (!d.ev?(p.free?'<label class="f">Evento<input id="m-ev" type="text" value="'+esc(p.ev)+'"></label>':'<label class="f">Evento ou cliente<input id="m-ev" type="text" maxlength="60" list="evlist" placeholder="Digite o evento ou cliente" autocomplete="off"><datalist id="evlist">'+recentEvents(p.id,10).map(e=>'<option value="'+esc(e)+'"></option>').join('')+'</datalist></label>'):'')+
    '<label class="f">Motivo (obrigatório)<textarea id="m-m" placeholder="Ex.: funcionário avisou às 9h que esqueceu de bater às 7h"></textarea></label>'+
    (S.err?'<div class="err">'+S.err+'</div>':'')+'<div class="row"><button class="btn primary" data-act="save">Salvar ajuste</button><button class="btn" data-act="cancel">Cancelar</button></div></div></div>'}
 
@@ -534,8 +542,9 @@ function modalView(){const m=S.modal;if(!m)return'';const p=person(m.pid);const 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
   if(a==='kind'){S.kind=t.dataset.v||null;render()}
   else if(a==='login'){const id=$('#u').value;if(S.kind==='emp'){S.user=person(id);S.role='emp';S.screen='emp'}else{const u=ADMINS.find(x=>x.id===id);S.user=u;S.role=u.role;S.screen='adm';S.tab=u.role==='coord'?'mes':'hoje'}render()}
-  else if(a==='logout'){S.screen='login';S.kind=null;S.user=null;S.role=null;S.err='';render()}
+  else if(a==='logout'){S.screen='login';S.kind=null;S.user=null;S.role=null;S.err='';S.evDraft='';S.evErr='';S.locNote='';render()}
   else if(a==='tab'){S.tab=t.dataset.v;render()}
+  else if(a==='ev'){S.evDraft=t.dataset.v;S.evErr='';render();const i=$('#ev');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
   else if(a==='plus'){S.off+=3600000;S.now=spWall(clockNow()+S.off);render()}
   else if(a==='addfree'){const n=$('#fr-n').value.trim(),ev=$('#fr-e').value.trim(),de=$('#fr-i').value,ate=$('#fr-d').value;
     if(n.length<2){S.ferr='Escreva o nome do freelancer.';render();return}
@@ -563,6 +572,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='rmexc'){S.exc.splice(+t.dataset.i,1);render()}
   else if(a==='reset'){const c=Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.floor(10+Math.random()*89);toast('Senha provisória de '+t.dataset.n+': '+c+' (troca no primeiro acesso)')}
 });
+document.addEventListener('input',e=>{if(e.target.id==='ev'){S.evDraft=e.target.value;if(S.evErr){S.evErr='';const x=document.querySelector('.err.ev');if(x)x.remove()}}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.rule){S.rules[t.dataset.rule]=Math.max(0,Number(t.value)||0);render();return}
   const c=t.dataset.chg;if(!c)return;
@@ -581,12 +591,13 @@ function getLoc(){return new Promise(res=>{
     {enableHighAccuracy:true,timeout:12000,maximumAge:0})})}
 async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const key=p.id+'|'+today;let d=S.days[key];
   const seq=p.grp==='clt'?['e','a','v','s']:['e','s'];const f=seq.find(x=>!(d&&d.t[x]));if(!f)return;
-  const time=pad(S.now.getHours())+':'+pad(S.now.getMinutes());const evSel=$('#ev')?$('#ev').value:null;
+  const time=pad(S.now.getHours())+':'+pad(S.now.getMinutes());let evSel=null;
+  if($('#ev')){evSel=normEv($('#ev').value,p.id);S.evDraft=evSel;if(evSel.length<2){S.evErr='Digite o evento ou cliente antes de registrar a entrada.';render();const i=$('#ev');if(i)i.focus();return}}
   S.busy=true;render();
   const loc=await getLoc();
   S.busy=false;if(S.user!==p){render();return}
   d=S.days[key];if(!d){d=S.days[key]={pid:p.id,date:today,ev:evSel||(p.free&&p.ev)||EV_NAMES[0],t:{},m:{}}}
-  d.t[f]=time;d.m[f]={src:'bateu',loc};
+  d.t[f]=time;d.m[f]={src:'bateu',loc};S.evDraft='';S.evErr='';
   const nm={e:'Entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Saída'}[f];
   if(loc.t==='ok')S.locNote='';
   else if(loc.t==='aprox')S.locNote='Local aproximado (±'+loc.acc+' m). Isso é comum no computador. No celular, ligue o GPS para registrar com mais precisão.';
@@ -597,12 +608,13 @@ async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const k
 function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').value,m=$('#rq-m').value.trim();
   if(!d||!t||m.length<5){S.err='Preencha o dia, o horário e o que aconteceu.';render();return}S.err='';
   S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});toast('Pedido enviado. O administrador vai avaliar.')}
-function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||EV_NAMES[0],t:{},m:{}};
+function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||'Não informado',t:{},m:{}};
   const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:{t:'sem'}}}
 function saveAdj(){const m=S.modal,p=person(m.pid);const fs=p.grp==='clt'?['e','a','v','s']:['e','s'];const mot=$('#m-m').value.trim();
   if(mot.length<5){S.err='Escreva o motivo. Ele fica registrado para o RH.';render();return}
+  if($('#m-ev')&&normEv($('#m-ev').value,m.pid).length<2){S.err='Digite o evento ou cliente.';render();return}
   const key=m.pid+'|'+m.date;const old=S.days[key]||{t:{}};let n=0;
-  if(!S.days[key]){S.days[key]={pid:m.pid,date:m.date,ev:$('#m-ev')?$('#m-ev').value:EV_NAMES[0],t:{},m:{}}}
+  if(!S.days[key]){S.days[key]={pid:m.pid,date:m.date,ev:$('#m-ev')?normEv($('#m-ev').value,m.pid):'Não informado',t:{},m:{}}}
   fs.forEach(f=>{const v=$('#m-'+f).value;if(v&&v!==old.t[f]){setField(m.pid,m.date,f,v,S.user.nome,mot);n++}});
   if(!n){S.err='Nenhum horário foi alterado.';render();return}
   S.modal=null;S.err='';toast('Ajuste salvo com o seu nome, a data e o motivo.')}
