@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Registro de Horas AWESOME</title>
-
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* Direção visual: bastidor de evento. Concreto frio + tinta quase preta, teal para seleção, vermelho "tally" só para quem está em expediente.
@@ -194,7 +193,9 @@ details>summary{cursor:pointer;font-weight:700;font-family:var(--f-display);font
   .chip.live::before,.mark::after{animation:tally 1.8s ease-in-out infinite}
   @keyframes tally{50%{opacity:.35}}
 }
-</style></head><body>
+[hidden]{display:none!important}
+.pronly,#printroot{display:none}
+@media print{body.printing>*:not(#printroot){display:none!important}body.printing{background:#fff!important}#printroot{display:block!important;color:#000;background:#fff;font:12px/1.35 Arial,Helvetica,sans-serif;padding:0}#printroot h1{font:700 18px Arial,sans-serif;margin:0 0 2px;color:#000;text-transform:none;letter-spacing:0}#printroot .pmeta{margin:0 0 10px;color:#333}#printroot table{width:100%;border-collapse:collapse;font-size:11px}#printroot th,#printroot td{border:1px solid #999;padding:3px 5px;text-align:left;color:#000;background:#fff}#printroot th{background:#e8e8e8}#printroot tfoot td{font-weight:700}#printroot .pfoot{margin-top:10px;color:#555;font-size:10px}@page{margin:12mm}}</style></head><body>
 
 <div id="app"><p style="padding:48px 16px;text-align:center;color:var(--muted)">Sincronizando o horário com o servidor…</p></div>
 
@@ -373,7 +374,7 @@ function loginView(){
    '</div></div>';
   const list=S.kind==='emp'?PEOPLE.filter(p=>!p.free||(p.de<=dkey(S.now)&&p.ate>=dkey(S.now))).map(p=>'<option value="'+p.id+'">'+esc(p.nome)+(p.free?' (freelancer)':'')+'</option>').join(''):ADMINS.filter(a=>a.role===(S.kind==='coord'?'coord':'adm')).map(a=>'<option value="'+a.id+'">'+a.nome+'</option>').join('');
   return'<div class="wrap" style="padding-top:8vh"><div class="hello">'+brand(({emp:'Cartão ponto',coord:'Entrada do coordenador',adm:'Entrada do administrador'})[S.kind])+'</div><div class="card"><h2>Entrar</h2>'+
-   '<label class="f">Nome<select id="u">'+list+'</select></label><label class="f">Senha<input id="pw" type="password" placeholder="Senha" autocomplete="current-password"></label>'+
+   '<label class="f">Nome<select id="u">'+list+'</select></label><label class="f" id="pwbox"'+(pwNeeded((list.match(/value="([^"]+)"/)||[])[1],S.kind)?'':' hidden')+'>Senha<input id="pw" type="password" placeholder="Senha" autocomplete="current-password"></label>'+
    '<label class="chk"><input type="checkbox" id="rem"> Lembrar deste dispositivo</label><div class="err" id="lerr" role="alert"></div>'+
    '<button class="btn primary" data-act="login">Entrar</button><button class="btn ghost" data-act="kind" data-v="">Voltar</button></div></div>'}
 
@@ -383,8 +384,9 @@ function enter(id,kind){if(kind==='emp'){S.user=person(id);S.role='emp';S.screen
   S.err='';S.evDraft='';S.evErr='';S.locNote='';S.reqNote='';S.reqOpen=false}
 function rememberDevice(id,kind,on){try{if(on)localStorage.setItem('rh_dev',JSON.stringify({id,kind}));else localStorage.removeItem('rh_dev')}catch(e){}}
 function doLogin(){const id=$('#u').value,pw=$('#pw').value,c=credOf(id),err=m=>{$('#lerr').textContent=m};
-  if(!pw){err('Digite a senha.');return}
   const rem=$('#rem').checked;
+  if(!pwNeeded(id,S.kind)){rememberDevice(id,S.kind,rem);enter(id,S.kind);render();return}
+  if(!pw){err('Digite a senha.');return}
   if(c.pw){if(pw!==c.pw){err('Senha incorreta.');return}rememberDevice(id,S.kind,rem);enter(id,S.kind);render();return}
   if(c.tmp!==null&&pw!==c.tmp){err('Senha provisória incorreta.');return}
   const who=S.kind==='emp'?person(id):ADMINS.find(x=>x.id===id);
@@ -397,6 +399,7 @@ function setpwView(){const P=S.pend;return'<div class="wrap" style="padding-top:
   '<p class="muted" style="margin:0">Olá, '+esc(P.nome)+'. A senha provisória vale só para este primeiro acesso. Escolha a sua senha pessoal, com no mínimo 8 caracteres.</p>'+
   '<label class="f">Nova senha<input id="pw1" type="password" autocomplete="new-password"></label><label class="f">Repita a nova senha<input id="pw2" type="password" autocomplete="new-password"></label>'+
   '<div class="err" id="perr" role="alert"></div><button class="btn primary" data-act="setpw">Salvar e entrar</button><button class="btn ghost" data-act="cancelpw">Cancelar</button></div></div>'}
+const pwNeeded=(id,kind)=>kind==='emp'&&id==='elisandro';
 function holBanner(date){const k=kind(date);const h=HOLS.find(x=>x.d===date);
   if(S.hol[date]==='F')return'<div class="banner hol">Hoje é feriado'+(h?': '+h.n:'')+'. Se você trabalhar, o RH vê o dia marcado como feriado.</div>';
   if(k==='domingo')return'<div class="banner hol">Hoje é domingo.</div>';return''}
@@ -504,6 +507,16 @@ function pedTabOld(){const rs=S.reqs.slice().reverse();const lab={e:'entrada',a:
   return'<div class="card"><h2>Pedidos de ajuste</h2>'+(rs.length?rs.map(r=>'<div class="alert '+(r.st==='pend'?'warn':'')+'"><div class="grow"><b>'+person(r.pid).nome+'</b> pede '+lab[r.f]+' às <span class="mono">'+r.time+'</span> em '+r.date.split('-').reverse().join('/')+'.<br><span class="muted">'+esc(r.motivo)+'</span></div>'+
    (r.st==='pend'?'<div class="row"><button class="btn small primary" data-act="approve" data-id="'+r.id+'">Aprovar e lançar</button><button class="btn small" data-act="reject" data-id="'+r.id+'">Recusar</button></div>':'<span class="chip ok">Aprovado</span>')+'</div>').join(''):'<p class="muted">Nenhum pedido.</p>')+'</div>'}
 
+let RHC=null;
+function printRh(){if(!RHC)return;const n=S.now,g=pad(n.getDate())+'/'+pad(n.getMonth()+1)+'/'+n.getFullYear()+' '+pad(n.getHours())+':'+pad(n.getMinutes());
+  const old=document.title,box=document.createElement('div');box.id='printroot';
+  box.innerHTML='<h1>AWESOME · Registro de horas</h1><p class="pmeta"><b>'+esc(RHC.p.nome)+'</b> · '+(RHC.p.grp==='clt'?'Horas extras':'Diaristas')+' · '+ymLabel(RHC.ym)+'</p>'+RHC.table+'<p class="pfoot">Gerado em '+g+' (horário do servidor). Registro prévio de horas para conferência do RH; não substitui o ponto oficial.</p>';
+  document.body.appendChild(box);document.body.classList.add('printing');
+  document.title='Planilha RH - '+RHC.p.nome+' - '+ymLabel(RHC.ym);
+  const done=()=>{document.body.classList.remove('printing');box.remove();document.title=old;window.removeEventListener('afterprint',done)};
+  window.addEventListener('afterprint',done);
+  try{window.print()}catch(e){toast('Não foi possível abrir a impressão neste navegador.');done();return}
+  setTimeout(()=>{if(document.getElementById('printroot'))done()},60000)}
 function rhTab(){const p=person(S.rhPid);const st=monthStatus(S.rhYm);const dates=monthDates(S.rhYm);
   const ready=st==='fechado';
   const msg=ready?'Mês fechado. Planilha liberada.':st==='janela'?'Disponível depois de '+deadline(S.rhYm)+', quando termina o prazo do coordenador.':'Mês em andamento.';
@@ -517,10 +530,10 @@ function rhTab(){const p=person(S.rhPid);const st=monthStatus(S.rhYm);const date
     return'<tr><td>'+pad(dt.getDate())+'</td><td>'+WD[dt.getDay()]+'</td><td class="mono">'+(d&&d.t.e||'')+'</td><td class="mono">'+(d&&d.t.s||'')+'</td><td class="mono">'+(w!=null?ft(w):'')+'</td><td class="mono">'+(dv!=null?nf(dv):'')+'</td><td>'+flag+'</td><td>'+(d?esc(d.ev):'')+'</td></tr>'}).join('');
   const table=p.grp==='clt'?'<table><thead><tr><th>Dia</th><th>Sem.</th><th>Entrada</th><th>Almoço</th><th>Volta</th><th>Saída</th><th>Extras</th><th>Obs.</th><th>Evento</th></tr></thead><tbody>'+res+'</tbody><tfoot><tr><td colspan="6">Total do mês</td><td class="mono">'+ft(tk)+'</td><td></td><td></td></tr></tfoot></table>'
    :'<table><thead><tr><th>Dia</th><th>Sem.</th><th>Entrada</th><th>Saída</th><th>Horas</th><th>Diárias</th><th>Obs.</th><th>Evento</th></tr></thead><tbody>'+res+'</tbody><tfoot><tr><td colspan="5">Total de diárias</td><td class="mono">'+nf(tdia)+'</td><td colspan="2"></td></tr>'+(p.free?'':'<tr><td colspan="5">Diárias pagas (mínimo de '+S.rules.garantia+')</td><td class="mono">'+nf(Math.max(tdia,S.rules.garantia))+'</td><td colspan="2"></td></tr>')+'</tfoot></table>';
-  return'<div class="card"><h2>Planilha do RH</h2><div class="row"><label class="f grow">Pessoa<select data-chg="rp">'+PEOPLE.map(x=>'<option value="'+x.id+'"'+(x.id===S.rhPid?' selected':'')+'>'+x.nome+'</option>').join('')+'</select></label>'+
+  RHC={table,p,ym:S.rhYm};return'<div class="card"><h2>Planilha do RH</h2><div class="row"><label class="f grow">Pessoa<select data-chg="rp">'+PEOPLE.map(x=>'<option value="'+x.id+'"'+(x.id===S.rhPid?' selected':'')+'>'+x.nome+'</option>').join('')+'</select></label>'+
    '<label class="f grow">Mês<select data-chg="rm">'+MLIST.map(m=>'<option value="'+m+'"'+(m===S.rhYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></label></div>'+
-   '<div class="row"><span class="chip '+(ready?'ok':'warn')+'">'+msg+'</span><button class="btn primary" data-act="xlsx"'+(ready?'':' disabled')+'>Baixar .xlsx</button></div>'+
-   '<p class="sheetnote">Mesmo desenho da aba do Dropbox: um dia por linha, horários e total de extras. O bloco de resumo com valores em R$ não vai para o RH. O botão de download funciona na versão real.</p>'+
+   '<div class="row"><span class="chip '+(ready?'ok':'warn')+'">'+msg+'</span><button class="btn primary" data-act="xlsx"'+(ready?'':' disabled')+'>Baixar .xlsx</button><button class="btn primary" data-act="pdf"'+(ready?'':' disabled')+'>Baixar PDF</button></div>'+
+   '<p class="sheetnote">Mesmo desenho da aba do Dropbox: um dia por linha, horários e total de extras. O bloco de resumo com valores em R$ não vai para o RH. O PDF já funciona aqui: abre a janela de impressão, escolha «Salvar como PDF». O .xlsx funciona na versão real.</p>'+
    '<div class="scroll">'+table+'</div></div>'}
 
 function regTab(){const R=S.rules;const f=(k,l,u,st)=>'<label class="f">'+l+'<div class="row" style="flex-wrap:nowrap"><input data-rule="'+k+'" type="number" step="'+(st||1)+'" min="0" value="'+R[k]+'"><span class="muted">'+u+'</span></div></label>';
@@ -592,7 +605,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='cok'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='coord';r.coord=S.user.nome;toast('Ok dado. O pedido seguiu para o administrador como aprovado por coordenador.')}
   else if(a==='approve'){const r=S.reqs.find(x=>x.id==t.dataset.id);const via=r.st==='coord'?'. Com ok do coordenador ('+r.coord+').':'';r.st='ok';setField(r.pid,r.date,r.f,r.time,'Administrador','Pedido do funcionário aprovado: '+r.motivo+via);toast('Pedido aprovado e horário lançado.')}
   else if(a==='reject'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='rej';r.by=S.user.nome;toast('Pedido recusado.')}
-  else if(a==='xlsx')toast('Na versão real, baixa a planilha em .xlsx.');
+  else if(a==='pdf')printRh();else if(a==='xlsx')toast('Na versão real, baixa a planilha em .xlsx.');
   else if(a==='addexc'){const v=parseFloat($('#x-v').value.replace(',','.'));
     if(!(v>0)){toast('Digite um número maior que zero, por exemplo 1,2.');return}
     S.exc.push({ym:$('#x-m').value,pid:$('#x-p').value,mult:v});toast('Regra especial adicionada.')}
@@ -600,6 +613,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='reset'){const c=String(Math.floor(1000+Math.random()*9000)),cr=credOf(t.dataset.id);cr.tmp=c;cr.pw=null;toast('Senha provisória de '+t.dataset.n+': '+c+'. Ela será trocada no primeiro acesso.')}
 });
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='pw')doLogin();else if(id==='pw1'||id==='pw2')doSetPw()});
+document.addEventListener('change',e=>{if(e.target.id==='u'){const b=$('#pwbox');if(b)b.hidden=!pwNeeded(e.target.value,S.kind);const l=$('#lerr');if(l)l.textContent=''}});
 document.addEventListener('toggle',e=>{if(e.target.id==='reqd')S.reqOpen=e.target.open},true);
 document.addEventListener('input',e=>{if(e.target.id==='ev'){S.evDraft=e.target.value;if(S.evErr){S.evErr='';const x=document.querySelector('.err.ev');if(x)x.remove()}}});
 document.addEventListener('change',e=>{const t=e.target;
@@ -659,4 +673,5 @@ setInterval(()=>{syncTime()},60000);
 render();
 })();
 </script>
+
 </body></html>
