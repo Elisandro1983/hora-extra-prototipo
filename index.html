@@ -272,7 +272,7 @@ const NOW0=spWall(clockNow());
 const MLIST=[2,1,0].map(k=>{const d=new Date(NOW0.getFullYear(),NOW0.getMonth()-k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)});
 const S={screen:'login',kind:null,role:null,user:null,now:new Date(NOW0.getTime()),off:0,tab:'hoje',
   mYm:MLIST[2],mPid:'fabio',eYm:MLIST[2],sim:'ok',modal:null,toast:null,err:'',simH:12.5,
-  rules:{thr1:12,tol1:0,thr2:16,tol2:0,mid:1.5,full:2,garantia:20},exc:[],
+  rules:{thr1:12,tol1:0,thr2:16,tol2:0,mid:1.5,full:2,garantia:20,lunchEv:30,lunchOff:90,officeName:'Performance'},exc:[],
   hol:{},days:{},reqs:[],rhPid:'caua',rhYm:MLIST[1]};
 HOLS.forEach(h=>S.hol[h.d]=h.s);
 
@@ -294,11 +294,11 @@ function seedData(){const TODAY=dkey(NOW0),YEST=addDays(TODAY,-1),nowMin=NOW0.ge
         const dur=x<.62?540+Math.floor(r()*180):x<.9?722+Math.floor(r()*170):x<.96?960+Math.floor(r()*60):480+Math.floor(r()*50);
         d.t.e=ft(e);d.t.s=ft(e+dur);
       }else{
-        const e=450+Math.floor(r()*60),a=720+Math.floor(r()*30),v=a+60+Math.floor(r()*30);
+        const e=450+Math.floor(r()*60),a=720+Math.floor(r()*30),v=a+lunchMin(ev);
         const w=(k==='util')?470+Math.floor(r()*300):300+Math.floor(r()*420);
         d.t.e=ft(e);d.t.a=ft(a);d.t.v=ft(v);d.t.s=ft(e+w+(v-a));
       }
-      Object.keys(d.t).forEach(f=>{d.m[f]={src:'bateu',loc:locFor(r,ev)}});
+      Object.keys(d.t).forEach(f=>{d.m[f]=f==='v'?{src:'auto',loc:null}:f==='a'?{src:'bateu',loc:null}:{src:'bateu',loc:locFor(r,ev)}});
       if(r()<.03&&d.t.s)d.m.s={src:'ajuste',by:'Coordenador de evento',motivo:'Esqueceu de bater a saída; confirmado com o responsável do evento.',orig:null,loc:{t:'sem'}};
       S.days[p.id+'|'+date]=d;
     }});
@@ -312,9 +312,9 @@ function seedData(){const TODAY=dkey(NOW0),YEST=addDays(TODAY,-1),nowMin=NOW0.ge
   PEOPLE.forEach((p,i)=>{if(p.id==='evandro'||p.id==='fabio'||p.id==='caua')return;const r=rng(5000+i);if(r()<.55){
     const ev=EV_NAMES[(i+2)%EV_NAMES.length];
     const e=390+Math.floor(r()*70);if(e>=nowMin)return;const t={e:ft(e)};
-    if(p.grp==='clt'){const a=e+270+Math.floor(r()*30),v=a+60+Math.floor(r()*20),sd=v+300+Math.floor(r()*60);if(a<nowMin)t.a=ft(a);if(v<nowMin&&t.a)t.v=ft(v);if(sd<nowMin&&t.v)t.s=ft(sd)}
+    if(p.grp==='clt'){const a=e+270+Math.floor(r()*30),v=a+lunchMin(ev),sd=v+300+Math.floor(r()*60);if(a<nowMin){t.a=ft(a);t.v=ft(v)}if(sd<nowMin&&t.a)t.s=ft(sd)}
     else{const sd=e+600+Math.floor(r()*80);if(sd<nowMin)t.s=ft(sd)}
-    const m={};Object.keys(t).forEach(f=>{m[f]={src:'bateu',loc:locFor(r,ev)}});
+    const m={};Object.keys(t).forEach(f=>{m[f]=f==='v'?{src:'auto',loc:null}:f==='a'?{src:'bateu',loc:null}:{src:'bateu',loc:locFor(r,ev)}});
     S.days[p.id+'|'+TODAY]={pid:p.id,date:TODAY,ev,t,m}}});
   S.reqs.push({id:1,pid:'evandro',date:TODAY,f:'e',time:'07:00',motivo:'Celular descarregou antes de chegar no evento.',st:'pend'});
   S.reqs.push({id:2,pid:'clovis',date:addDays(TODAY,-5),f:'s',time:'19:30',motivo:'Esqueci de bater a saída.',st:'ok',coord:'Coordenador de evento'});
@@ -322,6 +322,9 @@ function seedData(){const TODAY=dkey(NOW0),YEST=addDays(TODAY,-1),nowMin=NOW0.ge
 }
 
 /* ============ cálculo ============ */
+function lunchMin(ev){const R=S.rules,n=String(ev||'').replace(/\s+/g,' ').trim().toLowerCase();return n&&n===String(R.officeName||'').replace(/\s+/g,' ').trim().toLowerCase()?R.lunchOff:R.lunchEv}
+const lunchTxt=m=>m>=60?Math.floor(m/60)+'h'+(m%60?pad(m%60):''):m+' min';
+function fixV(d){if(gAt(person(d.pid),ymOf(d.date))!=='clt')return;if(d.t.a){d.t.v=ft(tm(d.t.a)+lunchMin(d.ev));d.m.v={src:'auto',loc:null}}else{delete d.t.v;delete d.m.v}}
 function kind(date){const dt=parseD(date);if(S.hol[date]==='F')return'feriado';const w=dt.getDay();return w===0?'domingo':w===6?'sabado':'util'}
 function worked(d){const t=d.t;if(!t.e||!t.s)return null;let m=tm(t.s)-tm(t.e);if(m<0)m+=1440;
   if(gAt(person(d.pid),ymOf(d.date))==='clt'&&t.a&&t.v){let l=tm(t.v)-tm(t.a);if(l<0)l+=1440;m-=l}return m}
@@ -408,12 +411,12 @@ function normEv(v,pid){v=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);co
 function recentEvents(pid,n){n=n||6;const seen=new Set(),out=[];
   Object.values(S.days).filter(d=>d.pid===pid&&d.ev&&d.ev!=='Não informado').sort((a,b)=>b.date.localeCompare(a.date)).forEach(d=>{const k=d.ev.toLowerCase();if(!seen.has(k)&&out.length<n){seen.add(k);out.push(d.ev)}});return out}
 function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|'+today];
-  const seq=p.grp==='clt'?['e','a','v','s']:['e','s'];
+  const seq=p.grp==='clt'?['e','a','s']:['e','s'];
   const lab={e:'Registrar entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Registrar saída'};
   const next=seq.find(f=>!(d&&d.t[f]));
   const dt=S.now;
   let st;if(!d||!d.t.e)st='<span class="chip">Fora do expediente</span>';else if(!next)st='<span class="chip ok">Dia encerrado</span>';
-  else if(p.grp==='clt'&&d.t.a&&!d.t.v)st='<span class="chip warn">No almoço desde '+d.t.a+'</span>';else st='<span class="chip live">Em expediente desde '+d.t.e+'</span>';
+  else if(p.grp==='clt'&&d.t.a&&d.t.v&&(dt.getHours()*60+dt.getMinutes())<tm(d.t.v))st='<span class="chip warn">No almoço até '+d.t.v+' (volta automática)</span>';else st='<span class="chip live">Em expediente desde '+d.t.e+'</span>';
   const evSel=p.free?'<div class="muted">Evento: <b style="color:var(--ink)">'+esc((d&&d.ev)||p.ev)+'</b></div>':(!d||!d.t.e)?'<label class="f">Evento ou cliente<input id="ev" type="text" maxlength="60" placeholder="Digite o evento ou cliente" autocomplete="off" value="'+esc(S.evDraft||'')+'"></label>'+(S.evErr?'<div class="err ev">'+esc(S.evErr)+'</div>':'')+(recentEvents(p.id).length?'<div class="recent"><small>Recentes</small>'+recentEvents(p.id).map(e=>'<button type="button" class="chipbtn'+((S.evDraft||'').toLowerCase()===e.toLowerCase()?' on':'')+'" data-act="ev" data-v="'+esc(e)+'">'+esc(e)+'</button>').join('')+'</div>':''):'<div class="muted">Evento: <b style="color:var(--ink)">'+esc(d.ev)+'</b></div>';
   const list=seq.filter(f=>d&&d.t[f]).map(f=>'<div><span>'+lab[f].replace('Registrar ','').replace(/^./,c=>c.toUpperCase())+'</span><span class="mono">'+d.t[f]+' '+locHtml(d.m[f]&&d.m[f].loc)+'</span></div>').join('');
   const mine=S.reqs.filter(r=>r.pid===p.id);
@@ -421,7 +424,7 @@ function empView(){const p=S.user;const today=dkey(S.now);const d=S.days[p.id+'|
   const kp=p.grp==='dia'?'<div class="kpi"><small>Diárias no mês</small><b>'+nf(sm.dia)+'</b></div>'+(p.free?'':'<div class="kpi"><small>Garantidas</small><b>'+S.rules.garantia+'</b></div>')+'<div class="kpi"><small>Dias trabalhados</small><b>'+sm.dias+'</b></div>'
     :'<div class="kpi"><small>Horas extras no mês</small><b>'+fh(sm.k)+'</b></div><div class="kpi"><small>Dom. e feriados</small><b>'+fh(sm.k100)+'</b></div><div class="kpi"><small>Dias trabalhados</small><b>'+sm.dias+'</b></div>';
   const short={e:'Entrada',a:'Almoço',v:'Volta',s:'Saída'};
-  const steps='<div class="steps">'+seq.map(f=>{const done=d&&d.t[f];return'<div class="step '+(done?'done':f===next?'next':'')+'"><small>'+short[f]+'</small><b class="mono">'+(done?d.t[f]:'–')+'</b></div>'}).join('')+'</div>';
+  const steps='<div class="steps">'+seq.map(f=>{const done=d&&d.t[f];return'<div class="step '+(done?'done':f===next?'next':'')+'"><small>'+short[f]+'</small><b class="mono">'+(done?d.t[f]:'–')+'</b>'+(f==='a'&&done&&d.t.v?'<small style="text-transform:none;letter-spacing:0">volta '+d.t.v+'</small>':'')+'</div>'}).join('')+'</div>';
   const A='<div class="wrap emp"><div class="top">'+brand(esc(p.nome)+' · '+(p.grp==='clt'?'horas extras':p.free?'freelancer até '+fdm(p.ate):'diárias'))+'<button class="btn small" data-act="logout">Sair</button></div><div class="empgrid"><div class="stack">'+
   '<div class="card"><div class="clockbox"><span class="eyebrow">Horário do servidor</span><div class="clock" id="clock"></div><div class="date">'+cap(WD[dt.getDay()])+', '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear()+'</div></div>'+
   holBanner(today)+'<div class="status">'+st+'</div>'+evSel+
@@ -480,9 +483,9 @@ function admView(){
 function hojeTab(){const today=dkey(S.now);const al=alerts();
   const LBL={e:'Entrada',a:'Almoço',v:'Volta',s:'Saída'};
   const rows=PEOPLE.filter(p=>!p.out).map(p=>{const d=S.days[p.id+'|'+today];let s,ev='',lc='',tl='';
-    if(!d||!d.t.e)s='<span class="chip">Ainda não registrou</span>';else{const f=['s','v','a','e'].find(x=>d.t[x]);
-      s=f==='s'?'<span class="chip ok">Encerrou '+d.t.s+'</span>':(f==='a'?'<span class="chip warn">No almoço desde '+d.t.a+'</span>':'<span class="chip live">Em expediente desde '+d.t.e+'</span>');ev=esc(d.ev);lc=locHtml(d.m.e&&d.m.e.loc);
-      tl='<div class="tline mono">'+['e','a','v','s'].filter(x=>d.t[x]).map(x=>'<span class="nw">'+LBL[x]+' '+d.t[x]+'</span>').join(' · ')+'</div>'}
+    if(!d||!d.t.e)s='<span class="chip">Ainda não registrou</span>';else{const nm_=S.now.getHours()*60+S.now.getMinutes();
+      s=d.t.s?'<span class="chip ok">Encerrou '+d.t.s+'</span>':(d.t.a&&d.t.v&&nm_<tm(d.t.v)?'<span class="chip warn">No almoço até '+d.t.v+'</span>':'<span class="chip live">Em expediente desde '+d.t.e+'</span>');ev=esc(d.ev);lc=locHtml(d.m.e&&d.m.e.loc);
+      tl='<div class="tline mono">'+['e','s'].filter(x=>d.t[x]).map(x=>'<span class="nw">'+LBL[x]+' '+d.t[x]+'</span>').join(' · ')+'</div>'}
     const open=S.reqs.filter(r=>r.pid===p.id&&(r.st==='pend'||r.st==='coord')),
       ex=open.length?'<button type="button" class="excl" data-act="tab" data-v="ped" title="'+esc(open.map(r=>'Pedido de ajuste: '+LBL[r.f].toLowerCase()+' às '+r.time+' em '+r.date.split('-').reverse().slice(0,2).join('/')).join(' | '))+'" aria-label="Pedido de ajuste pendente de '+esc(p.nome)+'. Abrir Pedidos">!</button>':'';
     return'<tr><td><b>'+esc(p.nome)+'</b>'+ex+'</td><td>'+tLab(p)+'</td><td>'+s+tl+'</td><td>'+ev+'</td><td>'+lc+'</td></tr>'}).join('');
@@ -680,7 +683,9 @@ function rhTabOld(){const p=Object.assign({},person(S.rhPid),{grp:gAt(person(S.r
    '<p class="sheetnote">Mesmo desenho da aba do Dropbox: um dia por linha, horários e total de extras. O bloco de resumo com valores em R$ não vai para o RH. Os downloads em .xlsx e em PDF já funcionam neste protótipo.</p>'+
    '<div class="scroll">'+table+'</div></div>'}
 
-function regTab(){const R=S.rules;const f=(k,l,u,st)=>'<label class="f">'+l+'<div class="row" style="flex-wrap:nowrap"><input data-rule="'+k+'" type="number" step="'+(st||1)+'" min="0" value="'+R[k]+'"><span class="muted">'+u+'</span></div></label>';
+function regTab(){const R=S.rules,n=(k,l,u)=>'<label class="f">'+l+'<div class="row" style="flex-wrap:nowrap"><input data-rule="'+k+'" type="number" step="5" min="0" value="'+R[k]+'"><span class="muted">'+u+'</span></div></label>';
+  return'<div class="card"><h2>Almoço dos fixos</h2><p class="muted" style="margin:0">O fixo bate só a saída para o almoço. A volta é automática, somando o tempo abaixo, e o almoço não tem localização. Quando o evento do dia tem o nome do escritório, vale o almoço do escritório.</p><div class="two">'+n('lunchEv','Dia de evento','minutos')+n('lunchOff','Dia de escritório','minutos')+'<label class="f">Nome do evento que conta como escritório<input data-rulet="officeName" type="text" maxlength="40" value="'+esc(R.officeName)+'"></label></div><p class="sheetnote">Mudar aqui vale para os próximos registros. Os dias já registrados não mudam.</p></div>'+regTabOld()}
+function regTabOld(){const R=S.rules;const f=(k,l,u,st)=>'<label class="f">'+l+'<div class="row" style="flex-wrap:nowrap"><input data-rule="'+k+'" type="number" step="'+(st||1)+'" min="0" value="'+R[k]+'"><span class="muted">'+u+'</span></div></label>';
   const min=Math.round(S.simH*60);const sim=diariasFor(min,1);
   return'<div class="card"><h2>Regras das diárias</h2><p class="muted" style="margin:0">Valem para todos os diaristas. Os valores abaixo são o padrão combinado; cada um pode ser ligado ou alterado.</p>'+
    '<div class="two">'+f('thr1','Passou de','horas = 1,5 diária')+f('tol1','Tolerância depois disso','minutos (0 = desligada)')+f('thr2','Chegou em','horas = 2 diárias')+f('tol2','Tolerância depois disso','minutos (0 = desligada)')+f('mid','Valor da faixa do meio','diárias',.5)+f('full','Valor da faixa cheia','diárias',.5)+f('garantia','Garantia do mês (só equipe fixa)','diárias')+'</div>'+
@@ -751,7 +756,7 @@ function chTipo(){const p=person($('#ct-p').value),t=$('#ct-t').value,m=$('#ct-m
   toast(p.nome+' agora é '+tLab(p).toLowerCase()+', a partir de '+ymLabel(m)+'.')}
 
 function modalView(){const m=S.modal;if(!m)return'';const p=person(m.pid);const d=S.days[m.pid+'|'+m.date]||{t:{}};
-  const fs=gAt(p,ymOf(m.date))==='clt'?[['e','Entrada'],['a','Saída para almoço'],['v','Volta do almoço'],['s','Saída']]:[['e','Entrada'],['s','Saída']];
+  const fs=gAt(p,ymOf(m.date))==='clt'?[['e','Entrada'],['a','Saída para almoço'],['s','Saída']]:[['e','Entrada'],['s','Saída']];
   return'<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>'+(d.t.e?'Corrigir':'Lançar')+' · '+p.nome+' · '+m.date.split('-').reverse().slice(0,2).join('/')+'</h2>'+
    '<div class="two">'+fs.map(x=>'<label class="f">'+x[1]+'<input id="m-'+x[0]+'" type="time" value="'+(d.t[x[0]]||'')+'"></label>').join('')+'</div>'+
    (!d.ev?(p.free?'<label class="f">Evento<input id="m-ev" type="text" value="'+esc(p.ev)+'"></label>':'<label class="f">Evento ou cliente<input id="m-ev" type="text" maxlength="60" list="evlist" placeholder="Digite o evento ou cliente" autocomplete="off"><datalist id="evlist">'+recentEvents(p.id,10).map(e=>'<option value="'+esc(e)+'"></option>').join('')+'</datalist></label>'):'')+
@@ -804,6 +809,7 @@ document.addEventListener('change',e=>{if(e.target.id==='np-t'||e.target.id==='c
 document.addEventListener('toggle',e=>{if(e.target.id==='reqd')S.reqOpen=e.target.open},true);
 document.addEventListener('input',e=>{if(e.target.id==='ev'){S.evDraft=e.target.value;if(S.evErr){S.evErr='';const x=document.querySelector('.err.ev');if(x)x.remove()}}});
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.rulet){S.rules[t.dataset.rulet]=t.value.trim();render();return}
   if(t.dataset.rule){S.rules[t.dataset.rule]=Math.max(0,Number(t.value)||0);render();return}
   const c=t.dataset.chg;if(!c)return;
   if(c==='sim')S.sim=t.value;else if(c==='eym')S.eYm=t.value;else if(c==='mp')S.mPid=t.value;else if(c==='mm')S.mYm=t.value;
@@ -820,14 +826,15 @@ function getLoc(){return new Promise(res=>{
     err=>fin({t:'sem',why:err&&err.code===1?'negado':err&&err.code===3?'tempo':'indisponivel'}),
     {enableHighAccuracy:true,timeout:12000,maximumAge:0})})}
 async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const key=p.id+'|'+today;let d=S.days[key];
-  const seq=p.grp==='clt'?['e','a','v','s']:['e','s'];const f=seq.find(x=>!(d&&d.t[x]));if(!f)return;
+  const seq=p.grp==='clt'?['e','a','s']:['e','s'];const f=seq.find(x=>!(d&&d.t[x]));if(!f)return;
   const time=pad(S.now.getHours())+':'+pad(S.now.getMinutes());let evSel=null;
   if($('#ev')){evSel=normEv($('#ev').value,p.id);S.evDraft=evSel;if(evSel.length<2){S.evErr='Digite o evento ou cliente antes de registrar a entrada.';render();const i=$('#ev');if(i)i.focus();return}}
-  S.busy=true;render();
-  const loc=await getLoc();
+  if(f!=='a'){S.busy=true;render()}
+  const loc=f==='a'?null:await getLoc();
   S.busy=false;if(S.user!==p){render();return}
   d=S.days[key];if(!d){d=S.days[key]={pid:p.id,date:today,ev:evSel||(p.free&&p.ev)||EV_NAMES[0],t:{},m:{}}}
   d.t[f]=time;d.m[f]={src:'bateu',loc};S.evDraft='';S.evErr='';
+  if(f==='a'){fixV(d);S.locNote='';toast('Saída para o almoço registrada às '+time+'. A volta é automática às '+d.t.v+' ('+lunchTxt(lunchMin(d.ev))+').');return}
   const nm={e:'Entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Saída'}[f];
   if(loc.t==='ok')S.locNote='';
   else if(loc.t==='aprox')S.locNote='Local aproximado (±'+loc.acc+' m). Isso é comum no computador. No celular, ligue o GPS para registrar com mais precisão.';
@@ -840,8 +847,8 @@ function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').valu
   S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});
   S.reqNote='Solicitação enviada. Agora entre em contato com o coordenador do evento para que ele confirme o pedido e aprove a alteração do horário. O horário só muda depois da aprovação.';S.reqOpen=true;render()}
 function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||'Não informado',t:{},m:{}};
-  const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:{t:'sem'}}}
-function saveAdj(){const m=S.modal,p=person(m.pid);const fs=gAt(p,ymOf(m.date))==='clt'?['e','a','v','s']:['e','s'];const mot=$('#m-m').value.trim();
+  const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:f==='a'?null:{t:'sem'}};if(f==='a')fixV(d)}
+function saveAdj(){const m=S.modal,p=person(m.pid);const fs=gAt(p,ymOf(m.date))==='clt'?['e','a','s']:['e','s'];const mot=$('#m-m').value.trim();
   if(mot.length<5){S.err='Escreva o motivo. Ele fica registrado para o RH.';render();return}
   if($('#m-ev')&&normEv($('#m-ev').value,m.pid).length<2){S.err='Digite o evento ou cliente.';render();return}
   const key=m.pid+'|'+m.date;const old=S.days[key]||{t:{}};let n=0;
