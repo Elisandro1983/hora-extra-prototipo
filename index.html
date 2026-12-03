@@ -226,7 +226,7 @@ const PEOPLE=[
  {id:'elisandro',nome:'Elisandro',grp:'clt'},{id:'jansen',nome:'Jansen',grp:'clt'},{id:'gilmar',nome:'Gilmar',grp:'clt'},{id:'caua',nome:'Cauã',grp:'clt'},
  {id:'fabio',nome:'Fabio',grp:'dia'},{id:'luidi',nome:'Luidi',grp:'dia'},{id:'clovis',nome:'Clovis',grp:'dia'},{id:'alessandro',nome:'Alessandro',grp:'dia'},
  {id:'leandro',nome:'Leandro',grp:'dia'},{id:'joao',nome:'João',grp:'dia'},{id:'adrian',nome:'Adrian',grp:'dia'},{id:'fernando',nome:'Fernando',grp:'dia'},{id:'evandro',nome:'Evandro',grp:'dia'}];
-const ADMINS=[{id:'admin',nome:'Administrador',role:'adm'},{id:'coord',nome:'Coordenador de evento',role:'coord'}];
+const ADMINS=[{id:'admin',nome:'Anderson Rodrigues',role:'adm'},{id:'coord',nome:'Elisandro',role:'coord'}];
 const HOLS=[
  {d:'2026-10-12',n:'Nossa Senhora Aparecida',t:'Nacional',s:'F'},{d:'2026-11-02',n:'Finados',t:'Nacional',s:'F'},
  {d:'2026-11-15',n:'Proclamação da República',t:'Nacional',s:'F'},{d:'2026-11-20',n:'Consciência Negra',t:'Nacional',s:'F'},
@@ -382,16 +382,18 @@ function loginView(){
    '<button class="btn primary" data-act="login">Entrar</button><button class="btn ghost" data-act="kind" data-v="">Voltar</button></div></div>'}
 
 const CRED={};
-function credOf(id){return CRED[id]||(CRED[id]={tmp:id==='elisandro'?'3882':null,pw:null})}
+const SALT='awesome-rh-2026',TMPH={"elisandro": "38075ebc8cefa24726873a809c4919c116d467ab4f7ea21561d066878c946992", "jansen": "9415c19b823d6e53fdaedea32ad71f09054883f499f7de8cb4aec2cdca58c8c2", "gilmar": "b7ed01a56de5184caf17433371065188cae8f9f2564e7a23a4ca174647ab58ec", "caua": "e7c13653dd683d401675972585440f87ce40ceec8f90fa5af6f665994706b4b5", "fabio": "421730a28b13d4375a7dd856146b41f0b2d4d1ab0ce739554e00d5d32815de35", "luidi": "e20bca1a7ac68f18d49bb7ae6896c83d7bb2570c401e0a529f6227c30af86638", "clovis": "569dd1b52a77f6957de855762011210fb8de88f77fdf8907a01fcacce74c0c4c", "alessandro": "559525dd9cd6e7fc003a451031c77180651a6cc89689111a2fb0e1a7d9dbb46e", "leandro": "deebb5f190b38dc3c05c38a44c73b0f3f458a435e441ebd9c5d819641363b3d6", "joao": "b4911da3c2f19f51eeb9ce4b7c7e2e9bb24f8f3aa454c367a4221021dd172670", "adrian": "20f530358bcb1c800a1091d373d31a6dca72a83577de47bbcae14e9d15173d5d", "fernando": "36963c5598096106b22b86a6430d355d44bdc1b9cfb6fb84bb2e4201d6a30047", "evandro": "d87afef9373309fb675b7fcaf9890c2a4e3adc044bb30e8c9b0a79f840720d28", "rafael": "1a375cc6f04df9ea7368c03d914585ce5fbda039f6a2c776ae00adfc27311dbb", "carlos": "299af0f1f4ca733dd36a3338b868b7a5adbb2c3f9ed1f03a408f522140d22199", "admin": "d7410d01de817373aa28994de1d0b2a5a93c5c5718c6224f4a45f681b8d38a41", "coord": "527caf7be3273ee94a98c2f88c4b54c8d46d8a33e5cdfc0a3f94198c4d2724bb"};
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}
+function credOf(id){return CRED[id]||(CRED[id]={tmp:null,pw:null})}
 function enter(id,kind){if(kind==='emp'){S.user=person(id);S.role='emp';S.screen='emp'}else{const u=ADMINS.find(x=>x.id===id);S.user=u;S.role=u.role;S.screen='adm';S.tab=u.role==='coord'?'mes':'hoje'}
   S.err='';S.evDraft='';S.evErr='';S.locNote='';S.reqNote='';S.reqOpen=false}
 function rememberDevice(id,kind,on){try{if(on)localStorage.setItem('rh_dev',JSON.stringify({id,kind}));else localStorage.removeItem('rh_dev')}catch(e){}}
-function doLogin(){const id=$('#u').value,pw=$('#pw').value,c=credOf(id),err=m=>{$('#lerr').textContent=m};
+async function doLogin(){const id=$('#u').value,pw=$('#pw').value,c=credOf(id),err=m=>{$('#lerr').textContent=m};
   const rem=$('#rem').checked;
   if(!pwNeeded(id,S.kind)){rememberDevice(id,S.kind,rem);enter(id,S.kind);render();return}
   if(!pw){err('Digite a senha.');return}
   if(c.pw){if(pw!==c.pw){err('Senha incorreta.');return}rememberDevice(id,S.kind,rem);enter(id,S.kind);render();return}
-  if(c.tmp!==null&&pw!==c.tmp){err('Senha provisória incorreta.');return}
+  if(c.tmp!==null){if(pw!==c.tmp){err('Senha provisória incorreta.');return}}else{let h='';try{h=await sha(SALT+id+':'+pw)}catch(e){err('Este navegador não consegue validar a senha.');return}if(h!==TMPH[id]){err('Senha provisória incorreta.');return}}
   const who=S.kind==='emp'?person(id):ADMINS.find(x=>x.id===id);
   S.pend={id,kind:S.kind,nome:who.nome,rem};S.screen='setpw';render()}
 function doSetPw(){const a=$('#pw1').value,b=$('#pw2').value,err=m=>{$('#perr').textContent=m};
@@ -402,7 +404,7 @@ function setpwView(){const P=S.pend;return'<div class="wrap" style="padding-top:
   '<p class="muted" style="margin:0">Olá, '+esc(P.nome)+'. A senha provisória vale só para este primeiro acesso. Escolha a sua senha pessoal, com no mínimo 8 caracteres.</p>'+
   '<label class="f">Nova senha<input id="pw1" type="password" autocomplete="new-password"></label><label class="f">Repita a nova senha<input id="pw2" type="password" autocomplete="new-password"></label>'+
   '<div class="err" id="perr" role="alert"></div><button class="btn primary" data-act="setpw">Salvar e entrar</button><button class="btn ghost" data-act="cancelpw">Cancelar</button></div></div>'}
-const pwNeeded=(id,kind)=>kind==='emp'&&id==='elisandro';
+const pwNeeded=()=>true;
 function holBanner(date){const k=kind(date);const h=HOLS.find(x=>x.d===date);
   if(S.hol[date]==='F')return'<div class="banner hol">Hoje é feriado'+(h?': '+h.n:'')+'. Se você trabalhar, o RH vê o dia marcado como feriado.</div>';
   if(k==='domingo')return'<div class="banner hol">Hoje é domingo.</div>';return''}
@@ -944,7 +946,7 @@ function saveAdj(){const m=S.modal,p=person(m.pid);const fs=gAt(p,ymOf(m.date))=
   S.modal=null;S.err='';toast('Ajuste salvo com o seu nome, a data e o motivo.')}
 
 seedData();
-PEOPLE.push({id:'rafael',nome:'Rafael',grp:'dia',free:true,de:addDays(dkey(NOW0),-1),ate:addDays(dkey(NOW0),4),ev:'Volvo'});
+PEOPLE.push({id:'rafael',nome:'Rafael Rodrigues',grp:'dia',free:true,de:addDays(dkey(NOW0),-1),ate:addDays(dkey(NOW0),4),ev:'Volvo'},{id:'carlos',nome:'Carlos Persegona',grp:'dia',free:true,de:addDays(dkey(NOW0),-1),ate:addDays(dkey(NOW0),4),ev:'Expotrade'});
 const HOSTTH=document.documentElement.getAttribute('data-theme');
 function getTheme(){try{const v=localStorage.getItem('rh_theme');return v==='light'||v==='dark'?v:'auto'}catch(e){return'auto'}}
 function applyTheme(t){const r=document.documentElement;if(t==='auto'){if(HOSTTH)r.setAttribute('data-theme',HOSTTH);else r.removeAttribute('data-theme')}else r.setAttribute('data-theme',t);
