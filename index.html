@@ -603,9 +603,9 @@ function rhTabClt(p){const st=monthStatus(S.rhYm),ready=st==='fechado',R=rhRows(
    '<div class="row"><span class="chip '+(ready?'ok':'warn')+'">'+msg+'</span><button class="btn primary" data-act="xlsx">Baixar .xlsx</button><button class="btn primary" data-act="pdf">Baixar PDF</button></div>'+
    '<p class="sheetnote">Mesmo desenho da planilha do Dropbox (colunas, cores e fórmulas). Depois das 19:00 a saída vira o intervalo automático das 18:00 às 18:15, e a saída final ganha 15 minutos. O administrador baixa a qualquer momento, com o mês aberto ou fechado.</p>'+
    '<div class="scroll">'+rhCltTable(R)+'</div></div>'}
-function rhTab(){const p=person(S.rhPid);return gAt(p,S.rhYm)==='clt'?rhTabClt(p):rhTabOld()}
-function dlXlsx(){RHC&&RHC.rows?dlXlsxClt():dlXlsxGen()}
-function dlPdf(){RHC&&RHC.rows?dlPdfClt():dlPdfGen()}
+function rhTab(){const p=person(S.rhPid);return gAt(p,S.rhYm)==='clt'?rhTabClt(p):rhTabDia(Object.assign({},p,{grp:gAt(p,S.rhYm)}))}
+function dlXlsx(){RHC&&RHC.dia?dlXlsxDia():RHC&&RHC.rows?dlXlsxClt():dlXlsxGen()}
+function dlPdf(){RHC&&RHC.dia?dlPdfDia():RHC&&RHC.rows?dlPdfClt():dlPdfGen()}
 function dlXlsxClt(){const R=RHC.rows,xe=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
   cs=(ref,s,txt)=>'<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(txt)+'</t></is></c>',
   cb=(ref,s)=>'<c r="'+ref+'" s="'+s+'"/>',cv=(ref,s,v)=>v==null?cb(ref,s):'<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>',fr=v=>v/1440;
@@ -657,6 +657,94 @@ function dlPdfClt(){const R=RHC.rows,n=S.now,stamp=pad(n.getDate())+'/'+pad(n.ge
       c+=xx+' '+(y-RH).toFixed(1)+' '+W[i]+' '+RH.toFixed(1)+' re S\n';xx+=W[i]});y-=RH});
   const tot=R.reduce((s,r)=>s+r.k,0);let xx=X0+W.slice(0,9).reduce((a,v)=>a+v,0);
   c+=txt('F2',fs,xx+8,y-RH+(RH-fs)/2+1.5,'Total')+txt('F2',fs,xx+W[9]+(W[10]-hmD(tot).length*fs*0.5)/2,y-RH+(RH-fs)/2+1.5,hmD(tot))+xx+' '+(y-RH).toFixed(1)+' '+(W[9]+W[10])+' '+RH.toFixed(1)+' re S\n';
+  c+='0.4 g\n'+txt('F1',8,X0,36,'Gerado em '+stamp+' (horário do servidor). Registro prévio de horas para conferência do RH; não substitui o ponto oficial.');
+  const objs=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R/F2 5 0 R/F3 5 0 R>>>>/Contents 6 0 R>>',
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>','<</Length '+c.length+'>>\nstream\n'+c+'endstream'];
+  let out='%PDF-1.4\n';const offs=[];objs.forEach((o,i)=>{offs.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});
+  const xr=out.length;out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+offs.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(objs.length+1)+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF';
+  const b=new Uint8Array(out.length);for(let i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;
+  dlFile(new Blob([b],{type:'application/pdf'}),rhName('pdf'))}
+function rhRowsDia(p,ym){const a=ym.split('-').map(Number),rows=[];
+  for(let i=0;i<31;i++){const dt=new Date(a[0],a[1]-1,1+i),date=ymd(dt.getFullYear(),dt.getMonth()+1,dt.getDate()),inM=dt.getMonth()===a[1]-1,dow=dt.getDay();
+    const d=inM?S.days[p.id+'|'+date]:null,t=d&&d.t||{},ok=!!(t.e&&t.s),fer=!!(inM&&S.hol[date]==='F');
+    let c=null,s=null,w=null,dv=null;
+    if(ok){c=tm(t.e);s=tm(t.s);if(s<c)s+=1440;w=worked(d);dv=diariasFor(w,multFor(p.id,date))}
+    const FP=(dow===0||fer)?'F':dow===6?'S':'';
+    rows.push({serial:Math.round(Date.UTC(dt.getFullYear(),dt.getMonth(),dt.getDate())/86400000)+25569,dm:pad(dt.getDate())+'/'+pad(dt.getMonth()+1),dow:DOWS[dow],c,s,w,dv,local:ok&&d.ev?d.ev:'',fp:FP,wk:dow===0||dow===6||fer})}
+  return rows}
+const DIA_HEAD=['Entrada','Saída','Total horas/dia','Diárias','Local'];
+function diaTot(R,p){const td=R.reduce((s,r)=>s+(r.dv||0),0),th=R.reduce((s,r)=>s+(r.w||0),0);return{td,th,pago:p.free?null:Math.max(td,S.rules.garantia)}}
+function rhDiaTable(R,p){const T=diaTot(R,p);
+  return'<table class="rhsheet"><thead><tr><th colspan="2">Data</th>'+DIA_HEAD.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+   R.map(r=>'<tr'+(r.wk?' class="wk"':'')+'><td>'+r.dm+'</td><td>'+r.dow+'</td><td class="mono">'+hmT(r.c)+'</td><td class="mono">'+hmT(r.s)+'</td><td class="mono">'+(r.w==null?'':hmD(r.w))+'</td><td class="mono">'+(r.dv==null?'':nf(r.dv))+'</td><td>'+esc(r.local)+'</td></tr>').join('')+
+   '</tbody><tfoot><tr><td colspan="3"></td><td><b>Total</b></td><td class="mono">'+hmD(T.th)+'</td><td class="mono">'+nf(T.td)+'</td><td></td></tr>'+
+   (T.pago==null?'':'<tr><td colspan="3"></td><td colspan="2"><b>Diárias pagas (mín. '+S.rules.garantia+')</b></td><td class="mono">'+nf(T.pago)+'</td><td></td></tr>')+'</tfoot></table>'}
+function rhTabDia(p){const st=monthStatus(S.rhYm),ready=st==='fechado',R=rhRowsDia(p,S.rhYm);
+  const msg=ready?'Mês fechado.':st==='janela'?'Coordenador ainda pode corrigir até '+deadline(S.rhYm)+'.':'Mês em andamento: valores parciais.';
+  RHC={rows:R,dia:true,p:Object.assign({},p),ym:S.rhYm};
+  return'<div class="card"><h2>Planilha do RH</h2><div class="row"><label class="f grow">Pessoa<select data-chg="rp">'+PEOPLE.map(x=>'<option value="'+x.id+'"'+(x.id===S.rhPid?' selected':'')+'>'+x.nome+(x.out?' (inativo)':'')+'</option>').join('')+'</select></label>'+
+   '<label class="f grow">Mês<select data-chg="rm">'+MLIST.map(m=>'<option value="'+m+'"'+(m===S.rhYm?' selected':'')+'>'+ymLabel(m)+'</option>').join('')+'</select></label></div>'+
+   '<div class="row"><span class="chip '+(ready?'ok':'warn')+'">'+msg+'</span><button class="btn primary" data-act="xlsx">Baixar .xlsx</button><button class="btn primary" data-act="pdf">Baixar PDF</button></div>'+
+   '<p class="sheetnote">Mesmo desenho da planilha do Dropbox, com as colunas do diarista: entrada, saída, total de horas e diárias. O almoço não desconta. O administrador baixa a qualquer momento, com o mês aberto ou fechado.</p>'+
+   '<div class="scroll">'+rhDiaTable(R,p)+'</div></div>'}
+function dlXlsxDia(){const R=RHC.rows,p=RHC.p,T=diaTot(R,p),xe=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
+  cs=(ref,s,txt)=>'<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(txt)+'</t></is></c>',
+  cb=(ref,s)=>'<c r="'+ref+'" s="'+s+'"/>',cv=(ref,s,v)=>v==null?cb(ref,s):'<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>',fr=v=>v/1440;
+  const mon=ymLabel(RHC.ym).split('/')[0],month=mon.charAt(0).toUpperCase()+mon.slice(1);
+  const STY=TPL_STYLES.replace('<cellXfs count="110">','<cellXfs count="113">').replace('</cellXfs>',
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="7" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+    '<xf numFmtId="0" fontId="13" fillId="0" borderId="7" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+    '<xf numFmtId="0" fontId="9" fillId="0" borderId="12" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs>');
+  const SR=n=>n===2?{A:6,B:7,t:71,s:71,E:89,L:77}:n===31?{A:64,B:65,t:85,s:86,E:92,L:87}:n===32?{A:62,B:63,t:73,s:73,E:95,L:80}:{A:14,B:15,t:71,s:72,E:89,L:69};
+  let rows='<row r="1" ht="33" thickBot="1">'+cs('A1',108,'Data')+cb('B1',109)+cs('C1',1,'Entrada')+cs('D1',2,'Saida')+cs('E1',3,'total Horas/dia')+cs('F1',1,'DIARIAS')+cs('G1',1,'LOCAL')+cb('H1',4)+'</row>';
+  R.forEach((r,ix)=>{const n=ix+2,u=SR(n),first=n===2;
+    const ev=r.w==null?0:fr(r.w);
+    rows+='<row r="'+n+'" ht="16" customHeight="1">'+
+     (first?'<c r="A2" s="'+u.A+'"><v>'+r.serial+'</v></c>':'<c r="A'+n+'" s="'+u.A+'"><f>A'+(n-1)+'+1</f><v>'+r.serial+'</v></c>')+
+     '<c r="B'+n+'" s="'+u.B+'"><f>A'+n+'</f><v>'+r.serial+'</v></c>'+
+     cv('C'+n,u.t,r.c==null?null:fr(r.c))+cv('D'+n,u.s,r.s==null?null:fr(r.s))+
+     '<c r="E'+n+'" s="'+u.E+'"><f>IF(AND(C'+n+'&lt;&gt;"",D'+n+'&lt;&gt;""),IF(D'+n+'&lt;C'+n+',D'+n+'+1,D'+n+')-C'+n+',0)</f><v>'+ev+'</v></c>'+
+     cv('F'+n,110,r.dv==null?null:r.dv)+
+     (r.local?cs('G'+n,u.L,r.local):cb('G'+n,u.L))+(r.fp?cs('H'+n,81,r.fp):cb('H'+n,81))+'</row>'});
+  rows+='<row r="33" ht="16" customHeight="1">'+cb('A33',19)+'BC'.split('').map(c=>cb(c+'33',20)).join('')+cs('D33',99,'Total')+'<c r="E33" s="100"><f>SUM(E2:E32)</f><v>'+fr(T.th)+'</v></c><c r="F33" s="112"><f>SUM(F2:F32)</f><v>'+T.td+'</v></c>'+cb('G33',17)+cb('H33',12)+'</row>';
+  let last=33;
+  if(T.pago!=null){last=34;rows+='<row r="34" ht="16" customHeight="1">'+cb('A34',20)+cb('B34',20)+cb('C34',20)+cs('D34',99,'Pagas (mín. '+S.rules.garantia+')')+cb('E34',20)+'<c r="F34" s="112"><v>'+T.pago+'</v></c>'+cb('G34',17)+cb('H34',12)+'</row>'}
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const sheet=H+'<worksheet '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:H'+last+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="C2" sqref="C2"/></sheetView></sheetViews><sheetFormatPr baseColWidth="10" defaultColWidth="11.1640625" defaultRowHeight="15" customHeight="1"/>'+
+   '<cols><col min="1" max="1" width="7.5" customWidth="1"/><col min="2" max="2" width="5.5" customWidth="1"/><col min="3" max="4" width="10" customWidth="1"/><col min="5" max="5" width="15" customWidth="1"/><col min="6" max="6" width="10" customWidth="1"/><col min="7" max="7" width="24.6640625" customWidth="1"/><col min="8" max="8" width="2.83203125" customWidth="1"/></cols>'+
+   '<sheetData>'+rows+'</sheetData><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells><conditionalFormatting sqref="A2:G32"><cfRule type="expression" dxfId="1" priority="1" stopIfTrue="1"><formula>OR(OR(WEEKDAY($B2)=1, WEEKDAY($B2)=7), OR(UPPER($H2)="F"))</formula></cfRule></conditionalFormatting>'+
+   '<pageMargins left="0.511811024" right="0.511811024" top="0.78740157499999996" bottom="0.78740157499999996" header="0" footer="0"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>';
+  const blob=zipStore([
+    ['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>'],
+    ['_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',H+'<workbook '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr/><bookViews><workbookView xWindow="0" yWindow="660" windowWidth="34560" windowHeight="20480"/></bookViews><sheets><sheet name="'+month+'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'+month+'!$A$1:$H$'+last+'</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>'],
+    ['xl/styles.xml',STY],['xl/theme/theme1.xml',TPL_THEME],['xl/worksheets/sheet1.xml',sheet]],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  dlFile(blob,rhName('xlsx'))}
+function dlPdfDia(){const R=RHC.rows,p=RHC.p,T=diaTot(R,p),n=S.now,stamp=pad(n.getDate())+'/'+pad(n.getMonth()+1)+'/'+n.getFullYear()+' '+pad(n.getHours())+':'+pad(n.getMinutes());
+  const X0=36,TOT=523,W=[34,30,56,56,70,56,0],HD=[['Data',2],['Entrada'],['Saída'],['Total\nHoras/dia'],['Diárias'],['Local']];
+  W[6]=TOT-W.reduce((a,v)=>a+v,0);
+  const T_=t=>String(t).replace(/[^\x20-\xFF]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const txt=(f,fs,x,y,t)=>'BT /'+f+' '+fs+' Tf '+x.toFixed(1)+' '+y.toFixed(1)+' Td ('+T_(t)+') Tj ET\n';
+  let c='',y=842-48;
+  c+=txt('F2',16,X0,y,'AWESOME · Registro de horas');y-=18;
+  c+=txt('F1',10,X0,y,p.nome+' · '+(p.free?'Freelancer':'Diarista')+' · '+ymLabel(RHC.ym));y-=14;
+  const HH=26,rowsN=R.length+(T.pago==null?1:2),RH=Math.min(17,(y-60-HH)/rowsN),fs=Math.min(8.5,RH-5);
+  c+='0.91 g '+X0+' '+(y-HH)+' '+TOT+' '+HH+' re f 0 g 0 G 0.6 w\n';
+  let x=X0,wi=0;HD.forEach(h=>{let w=0;for(let k=0;k<(h[1]||1);k++)w+=W[wi++];const ls=h[0].split('\n');
+    ls.forEach((l,li)=>{c+=txt('F2',7.5,x+(w-l.length*7.5*0.55)/2,y-11-li*9+(ls.length===1?-3:0),l)});c+=x+' '+(y-HH)+' '+w+' '+HH+' re S\n';x+=w});
+  y-=HH;
+  const cells=r=>[r.dm,r.dow,hmT(r.c),hmT(r.s),r.w==null?'':hmD(r.w),r.dv==null?'':nf(r.dv),r.local];
+  R.forEach(r=>{if(r.wk)c+='1 1 0 rg '+X0+' '+(y-RH).toFixed(1)+' '+TOT+' '+RH.toFixed(1)+' re f 0 g\n';
+    let xx=X0;cells(r).forEach((v,i)=>{const m=Math.floor((W[i]-4)/(fs*0.5)),t=String(v);
+      c+=txt(r.wk?'F2':'F1',fs,xx+(i===6?3:(W[i]-Math.min(t.length,m)*fs*0.5)/2),y-RH+(RH-fs)/2+1.5,t.length>m?t.slice(0,Math.max(1,m-1))+'.':t);
+      c+=xx+' '+(y-RH).toFixed(1)+' '+W[i]+' '+RH.toFixed(1)+' re S\n';xx+=W[i]});y-=RH});
+  // linha de total: rótulo em Saída, horas e diárias nas colunas próprias
+  c+=txt('F2',fs,X0+W[0]+W[1]+W[2]+(W[3]-5*fs*0.5)/2,y-RH+(RH-fs)/2+1.5,'Total')+txt('F2',fs,X0+W[0]+W[1]+W[2]+W[3]+(W[4]-hmD(T.th).length*fs*0.5)/2,y-RH+(RH-fs)/2+1.5,hmD(T.th))+txt('F2',fs,X0+W[0]+W[1]+W[2]+W[3]+W[4]+(W[5]-nf(T.td).length*fs*0.5)/2,y-RH+(RH-fs)/2+1.5,nf(T.td))+
+    (X0+W[0]+W[1]+W[2])+' '+(y-RH).toFixed(1)+' '+(W[3]+W[4]+W[5])+' '+RH.toFixed(1)+' re S\n';y-=RH;
+  if(T.pago!=null){const lab='Diárias pagas (mín. '+S.rules.garantia+')';
+    c+=txt('F2',fs,X0+W[0]+W[1]+4,y-RH+(RH-fs)/2+1.5,lab)+txt('F2',fs,X0+W[0]+W[1]+W[2]+W[3]+W[4]+(W[5]-nf(T.pago).length*fs*0.5)/2,y-RH+(RH-fs)/2+1.5,nf(T.pago))+
+      (X0+W[0]+W[1])+' '+(y-RH).toFixed(1)+' '+(W[2]+W[3]+W[4]+W[5])+' '+RH.toFixed(1)+' re S\n';y-=RH}
   c+='0.4 g\n'+txt('F1',8,X0,36,'Gerado em '+stamp+' (horário do servidor). Registro prévio de horas para conferência do RH; não substitui o ponto oficial.');
   const objs=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R/F2 5 0 R/F3 5 0 R>>>>/Contents 6 0 R>>',
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>','<</Length '+c.length+'>>\nstream\n'+c+'endstream'];
