@@ -484,8 +484,8 @@ function hojeTab(){const today=dkey(S.now);const al=alerts();
   const LBL={e:'Entrada',a:'Almoço',v:'Volta',s:'Saída'};
   const rows=PEOPLE.filter(p=>!p.out).map(p=>{const d=S.days[p.id+'|'+today];let s,ev='',lc='',tl='';
     if(!d||!d.t.e)s='<span class="chip">Ainda não registrou</span>';else{const nm_=S.now.getHours()*60+S.now.getMinutes();
-      s=d.t.s?'<span class="chip ok">Encerrou '+d.t.s+'</span>':(d.t.a&&d.t.v&&nm_<tm(d.t.v)?'<span class="chip warn">No almoço até '+d.t.v+'</span>':'<span class="chip live">Em expediente desde '+d.t.e+'</span>');ev=esc(d.ev);lc=locHtml(d.m.e&&d.m.e.loc);
-      tl='<div class="tline mono">'+['e','s'].filter(x=>d.t[x]).map(x=>'<span class="nw">'+LBL[x]+' '+d.t[x]+'</span>').join(' · ')+'</div>'}
+      s='<div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip ok">Entrada '+d.t.e+'</span>'+(d.t.s?'<span class="chip bad">Saída '+d.t.s+'</span>':'')+'</div>';ev=esc(d.ev);lc=locHtml(d.m.e&&d.m.e.loc);
+      }
     const open=S.reqs.filter(r=>r.pid===p.id&&(r.st==='pend'||r.st==='coord')),
       ex=open.length?'<button type="button" class="excl" data-act="tab" data-v="ped" title="'+esc(open.map(r=>'Pedido de ajuste: '+LBL[r.f].toLowerCase()+' às '+r.time+' em '+r.date.split('-').reverse().slice(0,2).join('/')).join(' | '))+'" aria-label="Pedido de ajuste pendente de '+esc(p.nome)+'. Abrir Pedidos">!</button>':'';
     return'<tr><td><b>'+esc(p.nome)+'</b>'+ex+'</td><td>'+tLab(p)+'</td><td>'+s+tl+'</td><td>'+ev+'</td><td>'+lc+'</td></tr>'}).join('');
