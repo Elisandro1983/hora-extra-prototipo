@@ -875,7 +875,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     toast(n+' adicionado de '+fdm(de)+' até '+fdm(ate)+'. Senha provisória: '+pc)}
   else if(a==='freeend'){const p=person(t.dataset.id);p.ate=addDays(dkey(S.now),-1);toast('Acesso de '+p.nome+' encerrado. O histórico fica guardado.')}
   else if(a==='freeext'){const p=person(t.dataset.id);p.ate=addDays(p.ate<dkey(S.now)?dkey(S.now):p.ate,1);toast('Acesso de '+p.nome+' vai até '+fdm(p.ate)+'.')}
-  else if(a==='resetday'){delete S.days[S.user.id+'|'+dkey(S.now)];render()}
+  else if(a==='resetday'){delete S.days[S.user.id+'|'+dkey(S.now)];avisoPost('/api/batida/limpar',{pid:S.user.id});render()}
   else if(a==='punch')punch();
   else if(a==='request')request();
   else if(a==='edit'){S.modal={pid:t.dataset.p,date:t.dataset.d};S.err='';render()}
@@ -921,7 +921,7 @@ async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const k
   const loc=f==='a'?null:await getLoc();
   S.busy=false;if(S.user!==p){render();return}
   d=S.days[key];if(!d){d=S.days[key]={pid:p.id,date:today,ev:evSel||(p.free&&p.ev)||EV_NAMES[0],t:{},m:{}}}
-  d.t[f]=time;d.m[f]={src:'bateu',loc};S.evDraft='';S.evErr='';
+  d.t[f]=time;d.m[f]={src:'bateu',loc};avisoBatida(p.id,d,f,loc);S.evDraft='';S.evErr='';
   if(f==='a'){fixV(d);S.locNote='';toast('Saída para o almoço registrada às '+time+'. A volta é automática às '+d.t.v+' ('+lunchTxt(lunchMin(d.ev))+').');return}
   const nm={e:'Entrada',a:'Saída para o almoço',v:'Volta do almoço',s:'Saída'}[f];
   if(loc.t==='ok')S.locNote='';
@@ -967,6 +967,9 @@ setInterval(()=>{syncTime()},60000);
    (ou pelo link do WhatsApp) vão e voltam. Se o servidor estiver fora do ar, o site segue funcionando sozinho. */
 const AVISO='https://aviso.elisandromarks.com.br',MAPST={aguardando:'pend',aprovado_coord:'coord',aprovado:'ok',recusado:'rej'},RANK={pend:0,coord:1,ok:2,rej:2};
 let syncBusy=false,syncPrimeira=true;
+function avisoPost(rota,obj){return fetch(AVISO+rota,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(obj),keepalive:true}).then(r=>r.json())}
+/* A hora da batida é a do SERVIDOR de aviso: o aparelho manda só "bati agora" e passa a mostrar o horário que o servidor gravou. */
+function avisoBatida(pid,d,f,loc){try{avisoPost('/api/batida',{pid,f,ev:d.ev,loc}).then(j=>{if(j&&j.hora&&j.dia===d.date&&d.t[f]!==j.hora){d.t[f]=j.hora;if(f==='a')fixV(d);const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))render()}}).catch(()=>{})}catch(e){}}
 function avisoDec(r,acao){if(!r.srv)return;try{fetch(AVISO+'/api/decisao',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:r.srv,acao,por:S.user.nome}),keepalive:true}).catch(()=>{})}catch(e){}}
 async function syncAviso(){
   if(syncBusy||S.screen==='login'||document.hidden)return;syncBusy=true;
@@ -986,12 +989,22 @@ async function syncAviso(){
       }
       if(r.st==='ok'&&!r.lancado){r.lancado=true;setField(r.pid,r.date,r.f,r.time,'Administrador','Pedido do funcionário aprovado: '+r.motivo);mudou=true}
     }
+    try{
+      const rb=await fetch(AVISO+'/api/batidas',{cache:'no-store'});
+      if(rb.ok){for(const b of await rb.json()){
+        if(!person(b.pid))continue;
+        const key=b.pid+'|'+b.dia;let d=S.days[key];
+        if(!d)d=S.days[key]={pid:b.pid,date:b.dia,ev:b.ev||'Não informado',t:{},m:{}};
+        const m=d.m[b.f];
+        if(!d.t[b.f]||(m&&m.src==='bateu'&&d.t[b.f]!==b.hora)){d.t[b.f]=b.hora;d.m[b.f]={src:'bateu',loc:b.loc||null};if(b.f==='a')fixV(d);if(b.ev&&(!d.ev||d.ev==='Não informado'))d.ev=b.ev;mudou=true}
+      }}
+    }catch(e){}
     if(novos&&!syncPrimeira&&S.role&&S.role!=='emp')toast(novos===1?'Novo pedido de ajuste de horário.':novos+' novos pedidos de ajuste de horário.');
     syncPrimeira=false;
     if(mudou&&!S.modal){const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))render()}
   }catch(e){}finally{syncBusy=false}
 }
-setInterval(syncAviso,8000);setTimeout(syncAviso,1200);
+setInterval(syncAviso,5000);setTimeout(syncAviso,1200);
 render();
 })();
 </script>
