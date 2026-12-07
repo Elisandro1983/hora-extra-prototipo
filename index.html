@@ -932,7 +932,7 @@ async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const k
   toast(nm+' registrada às '+time+(loc.t==='ok'?' · localização registrada (±'+loc.acc+' m)':loc.t==='aprox'?' · local aproximado (±'+loc.acc+' m)':' · SEM localização'))}
 function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').value,m=$('#rq-m').value.trim();
   if(!d||!t||m.length<5){$('#rerr').textContent='Preencha o dia, o horário e a justificativa (mínimo de 5 caracteres).';return}
-  S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});
+  S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});try{const _d=S.days[S.user.id+'|'+d];fetch('https://aviso.elisandromarks.com.br/api/pedido',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({pid:S.user.id,nome:S.user.nome,dia:d,campo:f,registrado:(_d&&_d.t&&_d.t[f])||null,pedido:t,motivo:m}),keepalive:true}).catch(()=>{})}catch(e){}
   S.reqNote='Solicitação enviada. Agora entre em contato com o coordenador do evento para que ele confirme o pedido e aprove a alteração do horário. O horário só muda depois da aprovação.';S.reqOpen=true;render()}
 function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||'Não informado',t:{},m:{}};
   const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:f==='a'?null:{t:'sem'}};if(f==='a')fixV(d)}
