@@ -881,9 +881,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='edit'){S.modal={pid:t.dataset.p,date:t.dataset.d};S.err='';render()}
   else if(a==='cancel'){S.modal=null;S.err='';render()}
   else if(a==='save')saveAdj();
-  else if(a==='cok'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='coord';r.coord=S.user.nome;toast('Ok dado. O pedido seguiu para o administrador como aprovado por coordenador.')}
-  else if(a==='approve'){const r=S.reqs.find(x=>x.id==t.dataset.id);const via=r.st==='coord'?'. Com ok do coordenador ('+r.coord+').':'';r.st='ok';setField(r.pid,r.date,r.f,r.time,'Administrador','Pedido do funcionário aprovado: '+r.motivo+via);toast('Pedido aprovado e horário lançado.')}
-  else if(a==='reject'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='rej';r.by=S.user.nome;toast('Pedido recusado.')}
+  else if(a==='cok'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='coord';r.coord=S.user.nome;avisoDec(r,'cok');toast('Ok dado. O pedido seguiu para o administrador como aprovado por coordenador.')}
+  else if(a==='approve'){const r=S.reqs.find(x=>x.id==t.dataset.id);const via=r.st==='coord'?'. Com ok do coordenador ('+r.coord+').':'';r.st='ok';r.lancado=true;avisoDec(r,'approve');setField(r.pid,r.date,r.f,r.time,'Administrador','Pedido do funcionário aprovado: '+r.motivo+via);toast('Pedido aprovado e horário lançado.')}
+  else if(a==='reject'){const r=S.reqs.find(x=>x.id==t.dataset.id);r.st='rej';r.by=S.user.nome;avisoDec(r,'reject');toast('Pedido recusado.')}
   else if(a==='pdf')dlPdf();else if(a==='xlsx')dlXlsx();
   else if(a==='addexc'){const v=parseFloat($('#x-v').value.replace(',','.'));
     if(!(v>0)){toast('Digite um número maior que zero, por exemplo 1,2.');return}
@@ -932,7 +932,7 @@ async function punch(){if(S.busy)return;const p=S.user,today=dkey(S.now);const k
   toast(nm+' registrada às '+time+(loc.t==='ok'?' · localização registrada (±'+loc.acc+' m)':loc.t==='aprox'?' · local aproximado (±'+loc.acc+' m)':' · SEM localização'))}
 function request(){const d=$('#rq-d').value,f=$('#rq-f').value,t=$('#rq-t').value,m=$('#rq-m').value.trim();
   if(!d||!t||m.length<5){$('#rerr').textContent='Preencha o dia, o horário e a justificativa (mínimo de 5 caracteres).';return}
-  S.reqs.push({id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'});try{const _d=S.days[S.user.id+'|'+d];fetch('https://aviso.elisandromarks.com.br/api/pedido',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({pid:S.user.id,nome:S.user.nome,dia:d,campo:f,registrado:(_d&&_d.t&&_d.t[f])||null,pedido:t,motivo:m}),keepalive:true}).catch(()=>{})}catch(e){}
+  const _q={id:Date.now(),pid:S.user.id,date:d,f,time:t,motivo:m,st:'pend'};S.reqs.push(_q);try{const _d=S.days[S.user.id+'|'+d];fetch('https://aviso.elisandromarks.com.br/api/pedido',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({pid:S.user.id,nome:S.user.nome,dia:d,campo:f,registrado:(_d&&_d.t&&_d.t[f])||null,pedido:t,motivo:m}),keepalive:true}).then(r=>r.json()).then(j=>{if(j&&j.id)_q.srv=j.id}).catch(()=>{})}catch(e){}
   S.reqNote='Solicitação enviada. Agora entre em contato com o coordenador do evento para que ele confirme o pedido e aprove a alteração do horário. O horário só muda depois da aprovação.';S.reqOpen=true;render()}
 function setField(pid,date,f,time,by,motivo){const key=pid+'|'+date;let d=S.days[key];if(!d)d=S.days[key]={pid,date,ev:(person(pid).free&&person(pid).ev)||'Não informado',t:{},m:{}};
   const orig=d.t[f]||null;d.t[f]=time;d.m[f]={src:'ajuste',by,motivo,orig,loc:f==='a'?null:{t:'sem'}};if(f==='a')fixV(d)}
@@ -961,6 +961,37 @@ try{const r=JSON.parse(localStorage.getItem('rh_dev')||'null');
     if((pp&&!pp.out&&(!pp.free||(pp.de<=dkey(S.now)&&pp.ate>=dkey(S.now))))||(r.kind!=='emp'&&ADMINS.find(x=>x.id===r.id))){S.kind=r.kind;enter(r.id,r.kind)}}}catch(e){}
 setInterval(()=>{S.now=spWall(clockNow()+S.off);updateClock()},1000);
 setInterval(()=>{syncTime()},60000);
+
+/* ============ ligação com o servidor de aviso: pedidos de ajuste compartilhados entre aparelhos ============
+   O servidor guarda os pedidos; cada aparelho os busca a cada 8 s e mostra em Hoje/Pedidos. Decisões feitas aqui
+   (ou pelo link do WhatsApp) vão e voltam. Se o servidor estiver fora do ar, o site segue funcionando sozinho. */
+const AVISO='https://aviso.elisandromarks.com.br',MAPST={aguardando:'pend',aprovado_coord:'coord',aprovado:'ok',recusado:'rej'},RANK={pend:0,coord:1,ok:2,rej:2};
+let syncBusy=false,syncPrimeira=true;
+function avisoDec(r,acao){if(!r.srv)return;try{fetch(AVISO+'/api/decisao',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:r.srv,acao,por:S.user.nome}),keepalive:true}).catch(()=>{})}catch(e){}}
+async function syncAviso(){
+  if(syncBusy||S.screen==='login'||document.hidden)return;syncBusy=true;
+  try{
+    const resp=await fetch(AVISO+'/api/pedidos',{cache:'no-store'});if(!resp.ok)return;
+    const lista=await resp.json();let mudou=false,novos=0;
+    for(const it of lista){
+      if(!person(it.pid))continue;
+      let r=S.reqs.find(x=>x.srv===it.id)||S.reqs.find(x=>!x.srv&&x.pid===it.pid&&x.date===it.dia&&x.f===it.f&&x.time===it.pedido&&x.motivo===it.motivo);
+      if(!r){r={id:'s'+it.id,pid:it.pid,date:it.dia,f:it.f,time:it.pedido,motivo:it.motivo,st:'pend'};S.reqs.push(r);mudou=true;novos++}
+      r.srv=it.id;
+      const st=MAPST[it.status]||'pend';
+      if(RANK[st]>RANK[r.st]||(st==='rej'&&r.st!=='ok')){
+        r.st=st;mudou=true;
+        if(st==='coord'&&!r.coord)r.coord=it.por||'Coordenador';
+        if(st==='rej')r.by=it.por||'Coordenador';
+      }
+      if(r.st==='ok'&&!r.lancado){r.lancado=true;setField(r.pid,r.date,r.f,r.time,'Administrador','Pedido do funcionário aprovado: '+r.motivo);mudou=true}
+    }
+    if(novos&&!syncPrimeira&&S.role&&S.role!=='emp')toast(novos===1?'Novo pedido de ajuste de horário.':novos+' novos pedidos de ajuste de horário.');
+    syncPrimeira=false;
+    if(mudou&&!S.modal){const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))render()}
+  }catch(e){}finally{syncBusy=false}
+}
+setInterval(syncAviso,8000);setTimeout(syncAviso,1200);
 render();
 })();
 </script>
